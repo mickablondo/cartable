@@ -29,6 +29,12 @@ Les modules imaginés pour le moment sont :
 - fiches : recherche dans les deux autres modules pour générer une fiche de révision ;
 - revision : questions au hasard (sous forme de quiz par exemple) depuis les différentes fiches créées ;
 
+### Organisation du code Java
+- Le package racine de chaque module contient son API publique ; les contrôleurs ne font pas partie de l'API métier et résident dans `web.internal.controller`.
+- Les implémentations sont regroupées sous `internal` par responsabilité : `course` sépare `importing`, `indexing`, `reading`, `review`, `search` et `event` ; `reference` sépare `importing`, `indexing` et `search`.
+- `sheet` garde dans son package racine les fiches et objets nécessaires à son API publique. Ses implémentations résident dans `internal.generation`, `query`, `export` et `verification`; les modèles internes de génération sont rangés par type de fiche dans `internal.model`.
+- Les options de présentation du module web sont isolées dans `web.internal.view`.
+
 ## Fonctionnel
 ### Lots
 - v0 - Les fondations : mise en place du projet et affichage d'un magnifique "Hello MiK@" pour valider le tout ;
@@ -145,3 +151,9 @@ docker compose exec ollama ollama pull bge-m3
 - Le prompt dédié interdit les exemples numériques inventés et demande les formules en LaTeX. Le code refuse les formules sans source et les exemples qui ne sont pas recopiés exactement d'un passage de cours.
 - Le marqueur `[formule à vérifier]` d'une transcription d'image est conservé dans le statut de vérification des formules citées et propagé aux points à compléter. Le navigateur affiche actuellement le LaTeX brut ; l'ajout d'une bibliothèque de rendu nécessite une décision explicite.
 - Le contenu spécialisé est stocké dans `variant_data` sans modifier les migrations existantes. Les tests utilisent un faux `ChatClient` et couvrent les formules sans source et les exemples non présents dans le cours.
+
+#### v3.4 — Fiches de français
+- L'utilisateur choisit entre `FRENCH_GRAMMAR` (règles, exemples du cours, exceptions et pièges), `FRENCH_WORK` (résumé, personnages, thèmes, procédés d'écriture et citations) et `FRENCH_METHOD` (étapes et conseils).
+- Les affirmations issues du cours ou du référentiel gardent leurs `sourceIds`. Les exemples de grammaire et les citations d'œuvre doivent correspondre exactement à un passage de cours cité.
+- Une citation d'œuvre de plus de 30 mots est refusée. La limite est configurable avec `CARTABLE_SHEET_FRENCH_MAX_QUOTE_WORDS` (valeur par défaut : 30). Les prompts demandent de reformuler et interdisent les longs extraits.
+- Les trois variantes sont stockées dans `variant_data`, affichées dans la fiche et dans l'export Markdown. Les tests utilisent des réponses fixes d'un faux `ChatClient`; aucun modèle réel n'est appelé automatiquement.

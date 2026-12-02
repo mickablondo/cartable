@@ -169,6 +169,109 @@
             </li>
             </ul>
         </div>
+
+        <div th:if="${frenchGrammarSheet != null}">
+            <h3>Règle</h3>
+            <p th:if="${frenchGrammarSheet.rule != null}">
+                <span th:text="${frenchGrammarSheet.rule.text}"></span>
+                <span th:each="sourceId : ${frenchGrammarSheet.rule.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </p>
+            <div th:if="${!#lists.isEmpty(frenchGrammarSheet.examples)}">
+                <h3>Exemples du cours</h3>
+                <ul>
+                    <li th:each="example : ${frenchGrammarSheet.examples}">
+                        <span th:text="${example.text}"></span>
+                        <span th:each="sourceId : ${example.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchGrammarSheet.exceptions)}">
+                <h3>Exceptions</h3>
+                <ul>
+                    <li th:each="exception : ${frenchGrammarSheet.exceptions}">
+                        <span th:text="${exception.text}"></span>
+                        <span th:each="sourceId : ${exception.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchGrammarSheet.pitfalls)}">
+                <h3>Pièges</h3>
+                <ul>
+                    <li th:each="pitfall : ${frenchGrammarSheet.pitfalls}">
+                        <span th:text="${pitfall.text}"></span>
+                        <span th:each="sourceId : ${pitfall.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div th:if="${frenchWorkSheet != null}">
+            <div th:if="${frenchWorkSheet.summary != null}">
+                <h3>Résumé</h3>
+                <p>
+                    <span th:text="${frenchWorkSheet.summary.text}"></span>
+                    <span th:each="sourceId : ${frenchWorkSheet.summary.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                </p>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchWorkSheet.characters)}">
+                <h3>Personnages</h3>
+                <ul>
+                    <li th:each="character : ${frenchWorkSheet.characters}">
+                        <strong th:text="${character.name}"></strong> —
+                        <span th:text="${character.description}"></span>
+                        <span th:each="sourceId : ${character.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchWorkSheet.themes)}">
+                <h3>Thèmes</h3>
+                <ul>
+                    <li th:each="workTheme : ${frenchWorkSheet.themes}">
+                        <span th:text="${workTheme.text}"></span>
+                        <span th:each="sourceId : ${workTheme.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchWorkSheet.writingTechniques)}">
+                <h3>Procédés d’écriture</h3>
+                <ul>
+                    <li th:each="technique : ${frenchWorkSheet.writingTechniques}">
+                        <span th:text="${technique.text}"></span>
+                        <span th:each="sourceId : ${technique.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchWorkSheet.quotes)}">
+                <h3>Citations courtes</h3>
+                <ul>
+                    <li th:each="quote : ${frenchWorkSheet.quotes}">
+                        « <span th:text="${quote.text}"></span> »
+                        <span th:each="sourceId : ${quote.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div th:if="${frenchMethodSheet != null}">
+            <div th:if="${!#lists.isEmpty(frenchMethodSheet.steps)}">
+                <h3>Étapes</h3>
+                <ol>
+                    <li th:each="step : ${frenchMethodSheet.steps}">
+                        <span th:text="${step.instruction}"></span>
+                        <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ol>
+            </div>
+            <div th:if="${!#lists.isEmpty(frenchMethodSheet.tips)}">
+                <h3>Conseils</h3>
+                <ul>
+                    <li th:each="tip : ${frenchMethodSheet.tips}">
+                        <span th:text="${tip.text}"></span>
+                        <span th:each="sourceId : ${tip.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </section>
 
     <section th:if="${!#lists.isEmpty(sheet.generalKnowledge)}">

@@ -1,6 +1,7 @@
 package dev.mickablondo.cartable;
 
 import dev.mickablondo.cartable.course.*;
+import dev.mickablondo.cartable.course.internal.event.CourseTextValidated;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
