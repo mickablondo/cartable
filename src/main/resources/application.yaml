@@ -34,3 +34,6 @@ cartable:
       max-request-size: ${CARTABLE_COURSE_MAX_REQUEST_SIZE:100MB}
   reference:
     data-directory: ${CARTABLE_REFERENCE_DIRECTORY:data/reference}
+  sheet:
+    french:
+      max-quote-words: ${CARTABLE_SHEET_FRENCH_MAX_QUOTE_WORDS:30}

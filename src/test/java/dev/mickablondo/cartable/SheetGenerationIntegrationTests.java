@@ -13,6 +13,13 @@ import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
 import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
 import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
 import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.FrenchExample;
+import dev.mickablondo.cartable.sheet.FrenchGrammarSheet;
+import dev.mickablondo.cartable.sheet.FrenchMethodSheet;
+import dev.mickablondo.cartable.sheet.FrenchMethodStep;
+import dev.mickablondo.cartable.sheet.FrenchWorkCharacter;
+import dev.mickablondo.cartable.sheet.FrenchWorkQuote;
+import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
 import dev.mickablondo.cartable.sheet.MathCommonError;
 import dev.mickablondo.cartable.sheet.MathExample;
 import dev.mickablondo.cartable.sheet.MathFormula;
@@ -22,7 +29,7 @@ import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.MathTheorem;
 import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.Sheet;
-import dev.mickablondo.cartable.sheet.SheetCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.SheetDefinition;
 import dev.mickablondo.cartable.sheet.SheetGenerated;
 import dev.mickablondo.cartable.sheet.SheetGenerationService;
@@ -33,13 +40,19 @@ import dev.mickablondo.cartable.sheet.SheetStatement;
 import dev.mickablondo.cartable.sheet.SheetVerificationService;
 import dev.mickablondo.cartable.sheet.SheetVerified;
 import dev.mickablondo.cartable.sheet.UnavailableSheet;
-import dev.mickablondo.cartable.sheet.internal.model.SheetDraft;
-import dev.mickablondo.cartable.sheet.internal.model.HistoryGeographyCourseContent;
-import dev.mickablondo.cartable.sheet.internal.model.HistoryGeographySheetDraft;
-import dev.mickablondo.cartable.sheet.internal.model.MathCourseContent;
-import dev.mickablondo.cartable.sheet.internal.model.MathFormulaDraft;
-import dev.mickablondo.cartable.sheet.internal.model.MathSheetDraft;
-import dev.mickablondo.cartable.sheet.internal.model.SheetGeneralKnowledgeDraft;
+import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographyCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographySheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchGrammarCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchGrammarSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchMethodCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchMethodSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchWorkCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.french.FrenchWorkSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.math.MathCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.math.MathFormulaDraft;
+import dev.mickablondo.cartable.sheet.internal.model.math.MathSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
@@ -121,6 +134,15 @@ class SheetGenerationIntegrationTests {
 	@Value("classpath:prompts/sheet-generation-math.st")
 	private Resource mathPrompt;
 
+	@Value("classpath:prompts/sheet-generation-french-grammar.st")
+	private Resource frenchGrammarPrompt;
+
+	@Value("classpath:prompts/sheet-generation-french-work.st")
+	private Resource frenchWorkPrompt;
+
+	@Value("classpath:prompts/sheet-generation-french-method.st")
+	private Resource frenchMethodPrompt;
+
 	@BeforeEach
 	void setUp() {
 		jdbcTemplate.update("DELETE FROM sheet");
@@ -172,6 +194,19 @@ class SheetGenerationIntegrationTests {
 					"level", "3ème",
 					"chapter", "Chapitre 2 - Fonctions",
 					"sourceFile", "maths.docx"))
+				.build(),
+			Document.builder()
+				.text("Le verbe s'accorde avec le sujet. Les oiseaux chantent. "
+					+ "Dans une dictée, on relit les accords. Le commentaire comporte une introduction, "
+					+ "des axes et une conclusion. La rédaction commence par un brouillon. "
+					+ "La nuit tombe doucement sur la ville. Le narrateur utilise une métaphore. "
+					+ String.join(" ", java.util.Collections.nCopies(31, "mot")))
+				.metadata(Map.of(
+					"origin", "COURSE",
+					"subject", Subject.FRENCH.name(),
+					"level", "3ème",
+					"chapter", "Chapitre 3 - Grammaire et écriture",
+					"sourceFile", "francais.docx"))
 				.build()));
 	}
 
@@ -452,6 +487,88 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
+	void generatesFrenchGrammarSheetWithSourcedRuleExamplesExceptionsAndPitfalls() throws Exception {
+		fixFrenchGrammarChatClientResponse(validFrenchGrammarDraft());
+
+		FrenchGrammarSheet sheet = (FrenchGrammarSheet) sheetGenerationService.generate(
+			"Accord du verbe", Subject.FRENCH, "FRENCH_GRAMMAR");
+
+		assertEquals("FRENCH_GRAMMAR", sheet.sheetType());
+		assertEquals(Subject.FRENCH, sheet.subject());
+		assertEquals("TO_VERIFY", sheet.status().name());
+		assertEquals(List.of("C1"), sheet.examples().getFirst().sourceIds());
+		assertInstanceOf(FrenchGrammarSheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+		assertTrue(suppliedPrompts.getFirst().contains("courseContent.examples"));
+		assertTrue(suppliedPrompts.getFirst().contains("N'invente et ne corrige aucun exemple"));
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Règle"));
+		assertTrue(markdown.contains("### Exemples du cours"));
+		assertTrue(markdown.contains("Les oiseaux chantent. [C1]"));
+		assertTrue(markdown.contains("### Exceptions"));
+		assertTrue(markdown.contains("### Pièges"));
+	}
+
+	@Test
+	void generatesFrenchWorkAnalysisWithVerbatimShortCitation() throws Exception {
+		fixFrenchWorkChatClientResponse(validFrenchWorkDraft(
+			List.of(new FrenchWorkQuote("La nuit tombe doucement sur la ville.", List.of("C1")))));
+
+		FrenchWorkSheet sheet = (FrenchWorkSheet) sheetGenerationService.generate(
+			"Récit et description", Subject.FRENCH, "FRENCH_WORK");
+
+		assertEquals("FRENCH_WORK", sheet.sheetType());
+		assertEquals("La nuit tombe doucement sur la ville.", sheet.quotes().getFirst().text());
+		assertInstanceOf(FrenchWorkSheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+		assertTrue(suppliedPrompts.getFirst().contains("La limite est de {maxQuoteWords} mots par citation"));
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Résumé"));
+		assertTrue(markdown.contains("### Personnages"));
+		assertTrue(markdown.contains("### Thèmes"));
+		assertTrue(markdown.contains("### Procédés d'écriture"));
+		assertTrue(markdown.contains("### Citations courtes"));
+		assertTrue(markdown.contains("« La nuit tombe doucement sur la ville. » [C1]"));
+	}
+
+	@Test
+	void refusesFrenchWorkCitationLongerThanConfiguredWordLimit() {
+		String overlongQuote = String.join(" ", java.util.Collections.nCopies(31, "mot"));
+		fixFrenchWorkChatClientResponse(validFrenchWorkDraft(
+			List.of(new FrenchWorkQuote(overlongQuote, List.of("C1")))));
+
+		IllegalStateException exception = assertThrows(IllegalStateException.class,
+			() -> sheetGenerationService.generate("Récit et description", Subject.FRENCH, "FRENCH_WORK"));
+
+		assertTrue(exception.getMessage().contains("dépasse la limite de 30 mots"));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+	}
+
+	@Test
+	void generatesFrenchMethodSheetWithSourcedOrderedStepsAndTips() throws Exception {
+		fixFrenchMethodChatClientResponse(new FrenchMethodSheetDraft(
+			"Dictée",
+			new FrenchMethodCourseContent(
+				List.of(
+					new FrenchMethodStep("Écouter la phrase.", List.of("C1")),
+					new FrenchMethodStep("Relire les accords.", List.of("C1"))),
+				List.of(new SheetStatement("Vérifier les accords.", List.of("C1")))),
+			List.of(),
+			List.of()));
+
+		FrenchMethodSheet sheet = (FrenchMethodSheet) sheetGenerationService.generate(
+			"Dictée", Subject.FRENCH, "FRENCH_METHOD");
+
+		assertEquals("FRENCH_METHOD", sheet.sheetType());
+		assertEquals(2, sheet.steps().size());
+		assertInstanceOf(FrenchMethodSheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+		assertTrue(suppliedPrompts.getFirst().contains("courseContent.steps"));
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Étapes"));
+		assertTrue(markdown.contains("1. Écouter la phrase. [C1]"));
+		assertTrue(markdown.contains("2. Relire les accords. [C1]"));
+		assertTrue(markdown.contains("### Conseils"));
+	}
+
+	@Test
 	void verifiesSheetAndPublishesEventOnlyOnce() {
 		fixChatClientResponse(validDraft());
 		Sheet sheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
@@ -635,6 +752,31 @@ class SheetGenerationIntegrationTests {
 			List.of());
 	}
 
+	private static FrenchGrammarSheetDraft validFrenchGrammarDraft() {
+		return new FrenchGrammarSheetDraft(
+			"Accord du verbe",
+			new FrenchGrammarCourseContent(
+				new SheetStatement("Le verbe s'accorde avec le sujet.", List.of("C1")),
+				List.of(new FrenchExample("Les oiseaux chantent.", List.of("C1"))),
+				List.of(new SheetStatement("Aucune exception n'est précisée dans cet extrait.", List.of("C1"))),
+				List.of(new SheetStatement("Relire l'accord avec le sujet.", List.of("C1")))),
+			List.of(),
+			List.of());
+	}
+
+	private static FrenchWorkSheetDraft validFrenchWorkDraft(List<FrenchWorkQuote> quotes) {
+		return new FrenchWorkSheetDraft(
+			"Récit et description",
+			new FrenchWorkCourseContent(
+				new SheetStatement("Le passage présente une scène de nuit en ville.", List.of("C1")),
+				List.of(new FrenchWorkCharacter("Le narrateur", "Décrit la ville.", List.of("C1"))),
+				List.of(new SheetStatement("La description de la ville.", List.of("C1"))),
+				List.of(new SheetStatement("Une métaphore est employée.", List.of("C1"))),
+				quotes),
+			List.of(),
+			List.of());
+	}
+
 	private void fixChatClientResponse(SheetDraft response) {
 		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
 		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
@@ -693,6 +835,63 @@ class SheetGenerationIntegrationTests {
 			org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
 		when(request.call()).thenReturn(call);
 		when(call.entity(MathSheetDraft.class)).thenReturn(response);
+	}
+
+	private void fixFrenchGrammarChatClientResponse(FrenchGrammarSheetDraft response) {
+		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
+		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
+		PromptSystemSpec systemSpec = mock(PromptSystemSpec.class);
+		doAnswer(invocation -> {
+			suppliedPrompts.add(invocation.getArgument(0, String.class));
+			return systemSpec;
+		}).when(systemSpec).text(anyString());
+		when(systemSpec.param(anyString(), any())).thenReturn(systemSpec);
+		when(chatClient.prompt()).thenReturn(request);
+		doAnswer(invocation -> {
+			Consumer<PromptSystemSpec> system = invocation.getArgument(0);
+			system.accept(systemSpec);
+			return request;
+		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
+		when(request.call()).thenReturn(call);
+		when(call.entity(FrenchGrammarSheetDraft.class)).thenReturn(response);
+	}
+
+	private void fixFrenchWorkChatClientResponse(FrenchWorkSheetDraft response) {
+		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
+		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
+		PromptSystemSpec systemSpec = mock(PromptSystemSpec.class);
+		doAnswer(invocation -> {
+			suppliedPrompts.add(invocation.getArgument(0, String.class));
+			return systemSpec;
+		}).when(systemSpec).text(anyString());
+		when(systemSpec.param(anyString(), any())).thenReturn(systemSpec);
+		when(chatClient.prompt()).thenReturn(request);
+		doAnswer(invocation -> {
+			Consumer<PromptSystemSpec> system = invocation.getArgument(0);
+			system.accept(systemSpec);
+			return request;
+		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
+		when(request.call()).thenReturn(call);
+		when(call.entity(FrenchWorkSheetDraft.class)).thenReturn(response);
+	}
+
+	private void fixFrenchMethodChatClientResponse(FrenchMethodSheetDraft response) {
+		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
+		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
+		PromptSystemSpec systemSpec = mock(PromptSystemSpec.class);
+		doAnswer(invocation -> {
+			suppliedPrompts.add(invocation.getArgument(0, String.class));
+			return systemSpec;
+		}).when(systemSpec).text(anyString());
+		when(systemSpec.param(anyString(), any())).thenReturn(systemSpec);
+		when(chatClient.prompt()).thenReturn(request);
+		doAnswer(invocation -> {
+			Consumer<PromptSystemSpec> system = invocation.getArgument(0);
+			system.accept(systemSpec);
+			return request;
+		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
+		when(request.call()).thenReturn(call);
+		when(call.entity(FrenchMethodSheetDraft.class)).thenReturn(response);
 	}
 
 	@TestConfiguration(proxyBeanMethods = false)
