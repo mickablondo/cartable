@@ -20,9 +20,15 @@ import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
 import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
 import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
 import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthStructure;
 import dev.mickablondo.cartable.sheet.MathFormula;
 import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.SheetDefinition;
@@ -36,6 +42,9 @@ import dev.mickablondo.cartable.sheet.SheetStatement;
 import dev.mickablondo.cartable.sheet.SheetStatus;
 import dev.mickablondo.cartable.sheet.SheetVerificationService;
 import dev.mickablondo.cartable.sheet.SheetTypeOption;
+import dev.mickablondo.cartable.sheet.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.TechnologySheet;
 import dev.mickablondo.cartable.sheet.UnavailableSheet;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -339,6 +348,106 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fonctions linéaires")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("\\(y=ax\\)")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("[formule à vérifier]")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("[C1]")));
+	}
+
+	@Test
+	void displaysPhysicsChemistryFormulaAndSourcedUnits() throws Exception {
+		SheetSource source = new SheetSource(
+			"C1", "COURSE", "physique.docx", "Chapitre 4", null, null, null);
+		Sheet sheet = new PhysicsChemistrySheet(
+			UUID.randomUUID(),
+			Subject.PHYSICS_CHEMISTRY,
+			"Vitesse",
+			"PHYSICS_CHEMISTRY",
+			1,
+			List.of(),
+			List.of(),
+			List.of(),
+			List.of(new PhysicsChemistryFormula(
+				"Vitesse", "v = d / t", "Rapport entre distance et durée.",
+				List.of(new PhysicsChemistryQuantity("d", "distance", "m", List.of("C1"))),
+				List.of("C1"), true)),
+			List.of(),
+			List.of(),
+			List.of(source),
+			SheetStatus.TO_VERIFY,
+			Instant.parse("2026-11-15T10:00:00Z"));
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+
+		mockMvc.perform(get("/sheets/{id}", sheet.id()))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Formules et équations")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("v = d / t")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("unité : m")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("[formule à vérifier]")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("[C1]")));
+	}
+
+	@Test
+	void displaysLifeEarthProcessesAndObservations() throws Exception {
+		SheetSource source = new SheetSource(
+			"C1", "COURSE", "svt.docx", "Chapitre 5", null, null, null);
+		Sheet sheet = new LifeEarthSciencesSheet(
+			UUID.randomUUID(),
+			Subject.LIFE_AND_EARTH_SCIENCES,
+			"Cellule",
+			"LIFE_EARTH_SCIENCES",
+			1,
+			List.of(),
+			List.of(),
+			List.of(new LifeEarthStructure("Noyau", "Contient l'information génétique.", List.of("C1"))),
+			List.of(new LifeEarthProcess(
+				"Organisation cellulaire",
+				List.of(new SheetStatement("La membrane délimite la cellule.", List.of("C1"))),
+				List.of("C1"))),
+			List.of(new SheetStatement("Une membrane entoure le noyau.", List.of("C1"))),
+			List.of(new SheetStatement("La cellule possède une organisation.", List.of("C1"))),
+			List.of(),
+			List.of(),
+			List.of(source),
+			SheetStatus.TO_VERIFY,
+			Instant.parse("2026-11-15T10:00:00Z"));
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+
+		mockMvc.perform(get("/sheets/{id}", sheet.id()))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Structures")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Processus")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Observations")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Conclusions")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("[C1]")));
+	}
+
+	@Test
+	void displaysTechnologyPurposeFunctionsAndOperatingPrinciple() throws Exception {
+		SheetSource source = new SheetSource(
+			"C1", "COURSE", "technologie.docx", "Chapitre 1", null, null, null);
+		Sheet sheet = new TechnologySheet(
+			UUID.randomUUID(),
+			Subject.TECHNOLOGY,
+			"Objets techniques",
+			"TECHNOLOGY",
+			1,
+			List.of(),
+			List.of(),
+			new SheetStatement("Répondre à un besoin.", List.of("C1")),
+			List.of(new TechnologyFunction("Détecter", "Détecter l'entrée.", List.of("C1"))),
+			List.of(new TechnologyComponent("Capteur", "Détecte l'entrée.", List.of("C1"))),
+			List.of(new SheetStatement("Le capteur détecte l'entrée.", List.of("C1"))),
+			List.of(),
+			List.of(),
+			List.of(source),
+			SheetStatus.TO_VERIFY,
+			Instant.parse("2026-11-15T10:00:00Z"));
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+
+		mockMvc.perform(get("/sheets/{id}", sheet.id()))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Besoin ou but")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fonctions")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Composants")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Principe de fonctionnement")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("[C1]")));
 	}
 

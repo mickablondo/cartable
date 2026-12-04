@@ -22,6 +22,9 @@ import dev.mickablondo.cartable.sheet.FrenchMethodStep;
 import dev.mickablondo.cartable.sheet.FrenchWorkCharacter;
 import dev.mickablondo.cartable.sheet.FrenchWorkQuote;
 import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthStructure;
 import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
 import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
 import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
@@ -34,6 +37,9 @@ import dev.mickablondo.cartable.sheet.MathProperty;
 import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.MathTheorem;
 import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.SheetDefinition;
@@ -44,6 +50,9 @@ import dev.mickablondo.cartable.sheet.SheetKnowledgeOrigin;
 import dev.mickablondo.cartable.sheet.SheetSource;
 import dev.mickablondo.cartable.sheet.SheetStatement;
 import dev.mickablondo.cartable.sheet.SheetTypeOption;
+import dev.mickablondo.cartable.sheet.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.TechnologySheet;
 import dev.mickablondo.cartable.sheet.internal.generation.configuration.SheetVariantDefinition;
 import dev.mickablondo.cartable.sheet.internal.generation.configuration.SheetVariantRegistry;
 import dev.mickablondo.cartable.sheet.internal.model.generic.GenericSheetContent;
@@ -59,10 +68,20 @@ import dev.mickablondo.cartable.sheet.internal.model.french.FrenchWorkSheetDraft
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographyCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographySheetContent;
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographySheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.life.LifeEarthCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.life.LifeEarthSheetContent;
+import dev.mickablondo.cartable.sheet.internal.model.life.LifeEarthSheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathFormulaDraft;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathSheetContent;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistryCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistryFormulaDraft;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistrySheetContent;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistrySheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologyCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetContent;
+import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
 import org.springframework.ai.chat.client.ChatClient;
@@ -164,6 +183,15 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		}
 		if ("FRENCH_METHOD".equals(variant.sheetType())) {
 			return generateFrenchMethod(theme, subject, variant, prompt, sourceCatalog, sourcePassages, context);
+		}
+		if ("PHYSICS_CHEMISTRY".equals(variant.sheetType())) {
+			return generatePhysicsChemistry(theme, subject, variant, prompt, sourceCatalog, sourcePassages, context);
+		}
+		if ("LIFE_EARTH_SCIENCES".equals(variant.sheetType())) {
+			return generateLifeEarthSciences(theme, subject, variant, prompt, sourceCatalog, sourcePassages, context);
+		}
+		if ("TECHNOLOGY".equals(variant.sheetType())) {
+			return generateTechnology(theme, subject, variant, prompt, sourceCatalog, sourcePassages, context);
 		}
 		SheetDraft draft = chatClient.prompt()
 			.system(system -> system.text(prompt)
@@ -686,6 +714,290 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			List.copyOf(formulas), List.copyOf(examples), List.copyOf(citedSources.values()));
 	}
 
+	private Sheet generatePhysicsChemistry(
+			String theme,
+			Subject subject,
+			SheetVariantDefinition variant,
+			String prompt,
+			Map<String, SheetSource> sourceCatalog,
+			Map<String, String> sourcePassages,
+			List<String> context) {
+		PhysicsChemistrySheetDraft draft = chatClient.prompt()
+			.system(system -> system.text(prompt)
+				.param("subject", subjectLabel(subject))
+				.param("theme", theme.strip())
+				.param("passages", String.join("\n\n", context)))
+			.call()
+			.entity(PhysicsChemistrySheetDraft.class);
+		if (draft == null) {
+			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		}
+
+		PhysicsChemistryCourseContent courseContent = requiredValue(
+			draft.courseContent(), "Le contenu issu des sources est absent.");
+		PhysicsValidatedContent validated =
+			validatePhysicsChemistryCourseContent(courseContent, sourceCatalog, sourcePassages);
+		PhysicsChemistrySheet sheet = new PhysicsChemistrySheet(
+			UUID.randomUUID(),
+			subject,
+			requiredText(draft.theme(), "Le thème généré est vide."),
+			variant.sheetType(),
+			variant.schemaVersion(),
+			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
+			requiredList(courseContent.definitions(), "Les définitions sont absentes."),
+			requiredList(courseContent.laws(), "Les lois sont absentes."),
+			validated.formulas(),
+			validateMathGeneralKnowledge(draft.generalKnowledge()),
+			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
+			validated.sources(),
+			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			Instant.now());
+		PhysicsChemistrySheetContent variantContent = new PhysicsChemistrySheetContent(
+			sheet.definitions(), sheet.laws(), sheet.formulasAndEquations());
+		save(sheet, variantContent);
+		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
+		return sheet;
+	}
+
+	private static PhysicsValidatedContent validatePhysicsChemistryCourseContent(
+			PhysicsChemistryCourseContent content,
+			Map<String, SheetSource> sourceCatalog,
+			Map<String, String> sourcePassages) {
+		Map<String, SheetSource> citedSources = new LinkedHashMap<>();
+		addCitations(content.keyConcepts(), sourceCatalog, citedSources);
+		addDefinitionCitations(content.definitions(), sourceCatalog, citedSources);
+		addCitations(content.laws(), sourceCatalog, citedSources);
+		List<PhysicsChemistryFormula> formulas = new ArrayList<>();
+		for (PhysicsChemistryFormulaDraft formula : requiredList(
+				content.formulasAndEquations(), "Les formules et équations sont absentes.")) {
+			String name = requiredText(formula.name(), "Le nom d'une formule est vide.");
+			String expression = requiredText(formula.expression(), "Une formule est vide.");
+			String explanation = requiredText(formula.explanation(), "L'explication d'une formule est vide.");
+			addCitationIds(formula.sourceIds(), sourceCatalog, citedSources);
+			requireVerbatimCourseText(expression, formula.sourceIds(), sourceCatalog, sourcePassages,
+				"l'expression doit être recopiée exactement depuis un passage de cours cité.");
+			List<PhysicsChemistryQuantity> quantities = new ArrayList<>();
+			for (PhysicsChemistryQuantity quantity : requiredList(
+					formula.quantities(), "Les grandeurs d'une formule sont absentes.")) {
+				String symbol = requiredText(quantity.symbol(), "Le symbole d'une grandeur est vide.");
+				String quantityName = requiredText(quantity.name(), "Le nom d'une grandeur est vide.");
+				String unit = requiredText(quantity.unit(), "L'unité d'une grandeur est vide.");
+				addCitationIds(quantity.sourceIds(), sourceCatalog, citedSources);
+				requireVerbatimCourseText(symbol, quantity.sourceIds(), sourceCatalog, sourcePassages,
+					"le symbole doit apparaître dans un passage de cours cité.");
+				requireVerbatimCourseText(quantityName, quantity.sourceIds(), sourceCatalog, sourcePassages,
+					"le nom doit apparaître dans un passage de cours cité.");
+				requireVerbatimCourseText(unit, quantity.sourceIds(), sourceCatalog, sourcePassages,
+					"l'unité doit être recopiée depuis un passage de cours cité.");
+				quantities.add(new PhysicsChemistryQuantity(
+					symbol, quantityName, unit, List.copyOf(quantity.sourceIds())));
+			}
+			boolean requiresVerification = formula.sourceIds().stream()
+				.filter(sourceId -> isCourseSource(sourceId, sourceCatalog))
+				.map(sourcePassages::get)
+				.filter(java.util.Objects::nonNull)
+				.anyMatch(SheetGenerationServiceImpl::containsFormulaWarning);
+			formulas.add(new PhysicsChemistryFormula(
+				name, expression, explanation, quantities, formula.sourceIds(), requiresVerification));
+		}
+		requireCitedScienceSources(citedSources);
+		return new PhysicsValidatedContent(List.copyOf(formulas), List.copyOf(citedSources.values()));
+	}
+
+	private Sheet generateLifeEarthSciences(
+			String theme,
+			Subject subject,
+			SheetVariantDefinition variant,
+			String prompt,
+			Map<String, SheetSource> sourceCatalog,
+			Map<String, String> sourcePassages,
+			List<String> context) {
+		LifeEarthSheetDraft draft = chatClient.prompt()
+			.system(system -> system.text(prompt)
+				.param("subject", subjectLabel(subject))
+				.param("theme", theme.strip())
+				.param("passages", String.join("\n\n", context)))
+			.call()
+			.entity(LifeEarthSheetDraft.class);
+		if (draft == null) {
+			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		}
+
+		LifeEarthCourseContent courseContent = requiredValue(
+			draft.courseContent(), "Le contenu issu des sources est absent.");
+		Map<String, SheetSource> citedSources = validateLifeEarthCourseContent(courseContent, sourceCatalog);
+		LifeEarthSciencesSheet sheet = new LifeEarthSciencesSheet(
+			UUID.randomUUID(),
+			subject,
+			requiredText(draft.theme(), "Le thème généré est vide."),
+			variant.sheetType(),
+			variant.schemaVersion(),
+			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
+			requiredList(courseContent.definitions(), "Les définitions sont absentes."),
+			requiredList(courseContent.structures(), "Les structures sont absentes."),
+			requiredList(courseContent.processes(), "Les processus sont absents."),
+			requiredList(courseContent.observations(), "Les observations sont absentes."),
+			requiredList(courseContent.conclusions(), "Les conclusions sont absentes."),
+			validateMathGeneralKnowledge(draft.generalKnowledge()),
+			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
+			List.copyOf(citedSources.values()),
+			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			Instant.now());
+		LifeEarthSheetContent variantContent = new LifeEarthSheetContent(
+			sheet.definitions(), sheet.structures(), sheet.processes(), sheet.observations(), sheet.conclusions());
+		save(sheet, variantContent);
+		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
+		return sheet;
+	}
+
+	private static Map<String, SheetSource> validateLifeEarthCourseContent(
+			LifeEarthCourseContent content, Map<String, SheetSource> sourceCatalog) {
+		Map<String, SheetSource> citedSources = new LinkedHashMap<>();
+		addCitations(content.keyConcepts(), sourceCatalog, citedSources);
+		addDefinitionCitations(content.definitions(), sourceCatalog, citedSources);
+		for (LifeEarthStructure structure : requiredList(content.structures(), "Les structures sont absentes.")) {
+			requiredText(structure.name(), "Le nom d'une structure est vide.");
+			requiredText(structure.role(), "Le rôle d'une structure est vide.");
+			addCitationIds(structure.sourceIds(), sourceCatalog, citedSources);
+		}
+		for (LifeEarthProcess process : requiredList(content.processes(), "Les processus sont absents.")) {
+			requiredText(process.name(), "Le nom d'un processus est vide.");
+			addCitationIds(process.sourceIds(), sourceCatalog, citedSources);
+			List<SheetStatement> steps = requiredList(process.steps(), "Les étapes d'un processus sont absentes.");
+			if (steps.isEmpty()) {
+				throw new IllegalStateException("Un processus doit contenir au moins une étape.");
+			}
+			addCitations(steps, sourceCatalog, citedSources);
+		}
+		addCitations(content.observations(), sourceCatalog, citedSources);
+		addCitations(content.conclusions(), sourceCatalog, citedSources);
+		requireCitedScienceSources(citedSources);
+		return citedSources;
+	}
+
+	private Sheet generateTechnology(
+			String theme,
+			Subject subject,
+			SheetVariantDefinition variant,
+			String prompt,
+			Map<String, SheetSource> sourceCatalog,
+			Map<String, String> sourcePassages,
+			List<String> context) {
+		TechnologySheetDraft draft = chatClient.prompt()
+			.system(system -> system.text(prompt)
+				.param("subject", subjectLabel(subject))
+				.param("theme", theme.strip())
+				.param("passages", String.join("\n\n", context)))
+			.call()
+			.entity(TechnologySheetDraft.class);
+		if (draft == null) {
+			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		}
+
+		TechnologyCourseContent courseContent = requiredValue(
+			draft.courseContent(), "Le contenu issu des sources est absent.");
+		Map<String, SheetSource> citedSources = validateTechnologyCourseContent(courseContent, sourceCatalog);
+		TechnologySheet sheet = new TechnologySheet(
+			UUID.randomUUID(),
+			subject,
+			requiredText(draft.theme(), "Le thème généré est vide."),
+			variant.sheetType(),
+			variant.schemaVersion(),
+			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
+			requiredList(courseContent.definitions(), "Les définitions sont absentes."),
+			requiredValue(courseContent.purpose(), "Le besoin ou le but est absent."),
+			requiredList(courseContent.functions(), "Les fonctions sont absentes."),
+			requiredList(courseContent.components(), "Les composants sont absents."),
+			requiredList(courseContent.operatingPrinciple(), "Le principe de fonctionnement est absent."),
+			validateMathGeneralKnowledge(draft.generalKnowledge()),
+			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
+			List.copyOf(citedSources.values()),
+			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			Instant.now());
+		TechnologySheetContent variantContent = new TechnologySheetContent(
+			sheet.definitions(), sheet.purpose(), sheet.functions(), sheet.components(), sheet.operatingPrinciple());
+		save(sheet, variantContent);
+		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
+		return sheet;
+	}
+
+	private static Map<String, SheetSource> validateTechnologyCourseContent(
+			TechnologyCourseContent content, Map<String, SheetSource> sourceCatalog) {
+		Map<String, SheetSource> citedSources = new LinkedHashMap<>();
+		addCitations(content.keyConcepts(), sourceCatalog, citedSources);
+		addDefinitionCitations(content.definitions(), sourceCatalog, citedSources);
+		SheetStatement purpose = requiredValue(content.purpose(), "Le besoin ou le but est absent.");
+		requiredText(purpose.text(), "Le besoin ou le but est vide.");
+		addCitationIds(purpose.sourceIds(), sourceCatalog, citedSources);
+		for (TechnologyFunction function : requiredList(content.functions(), "Les fonctions sont absentes.")) {
+			requiredText(function.name(), "Le nom d'une fonction est vide.");
+			requiredText(function.description(), "La description d'une fonction est vide.");
+			addCitationIds(function.sourceIds(), sourceCatalog, citedSources);
+		}
+		for (TechnologyComponent component : requiredList(content.components(), "Les composants sont absents.")) {
+			requiredText(component.name(), "Le nom d'un composant est vide.");
+			requiredText(component.role(), "Le rôle d'un composant est vide.");
+			addCitationIds(component.sourceIds(), sourceCatalog, citedSources);
+		}
+		List<SheetStatement> operatingPrinciple = requiredList(
+			content.operatingPrinciple(), "Le principe de fonctionnement est absent.");
+		if (operatingPrinciple.isEmpty()) {
+			throw new IllegalStateException("Le principe de fonctionnement doit contenir au moins une étape.");
+		}
+		addCitations(operatingPrinciple, sourceCatalog, citedSources);
+		requireCitedScienceSources(citedSources);
+		return citedSources;
+	}
+
+	private static List<String> scienceLimitations(
+			List<String> draftLimitations,
+			Map<String, String> sourcePassages,
+			Map<String, SheetSource> sourceCatalog) {
+		List<String> limitations = new ArrayList<>(requiredList(draftLimitations, "Les limites sont absentes."));
+		if (sourcePassages.entrySet().stream()
+				.anyMatch(entry -> isCourseSource(entry.getKey(), sourceCatalog)
+					&& containsDiagramReference(entry.getValue()))
+				&& limitations.stream().noneMatch(SheetGenerationServiceImpl::containsDiagramReference)) {
+			limitations.add("Un passage dépend d'un schéma ou d'une illustration, dont la lecture n'est pas prise en charge ; "
+				+ "vérifiez-le dans le cours.");
+		}
+		if (sourcePassages.entrySet().stream()
+				.anyMatch(entry -> isCourseSource(entry.getKey(), sourceCatalog)
+					&& containsFormulaWarning(entry.getValue()))
+				&& limitations.stream().noneMatch(SheetGenerationServiceImpl::containsFormulaWarning)) {
+			limitations.add(
+				"Le cours contient [formule à vérifier] : vérifiez la transcription avant de l'utiliser.");
+		}
+		return List.copyOf(limitations);
+	}
+
+	private static boolean containsDiagramReference(String passage) {
+		return passage.toLowerCase(java.util.Locale.FRENCH)
+			.matches("(?s).*\\b(?:schéma|schema|figure|diagramme|illustration)s?\\b.*");
+	}
+
+	private static void requireCitedScienceSources(Map<String, SheetSource> citedSources) {
+		if (citedSources.isEmpty()) {
+			throw new IllegalStateException("La fiche est refusée : elle ne cite aucune source.");
+		}
+	}
+
+	private static void requireVerbatimCourseText(
+			String text,
+			List<String> sourceIds,
+			Map<String, SheetSource> sourceCatalog,
+			Map<String, String> sourcePassages,
+			String failureMessage) {
+		boolean copiedFromCourse = sourceIds.stream()
+			.filter(sourceId -> isCourseSource(sourceId, sourceCatalog))
+			.map(sourcePassages::get)
+			.filter(java.util.Objects::nonNull)
+			.anyMatch(passage -> passage.contains(text));
+		if (!copiedFromCourse) {
+			throw new IllegalStateException("La fiche est refusée : " + failureMessage);
+		}
+	}
+
 	private static List<SheetGeneralKnowledge> validateMathGeneralKnowledge(
 			List<SheetGeneralKnowledgeDraft> generalKnowledge) {
 		List<SheetGeneralKnowledge> validated = new ArrayList<>();
@@ -723,6 +1035,10 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 
 	private record MathValidatedContent(
 			List<MathFormula> formulas, List<MathExample> examples, List<SheetSource> sources) {
+	}
+
+	private record PhysicsValidatedContent(
+			List<PhysicsChemistryFormula> formulas, List<SheetSource> sources) {
 	}
 
 	private static List<SheetGeneralKnowledge> validateGeneralKnowledge(

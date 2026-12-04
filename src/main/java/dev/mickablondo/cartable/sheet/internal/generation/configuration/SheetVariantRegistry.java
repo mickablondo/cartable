@@ -20,6 +20,9 @@ public class SheetVariantRegistry {
 	private static final String FRENCH_GRAMMAR_TYPE = "FRENCH_GRAMMAR";
 	private static final String FRENCH_WORK_TYPE = "FRENCH_WORK";
 	private static final String FRENCH_METHOD_TYPE = "FRENCH_METHOD";
+	private static final String PHYSICS_CHEMISTRY_TYPE = "PHYSICS_CHEMISTRY";
+	private static final String LIFE_EARTH_SCIENCES_TYPE = "LIFE_EARTH_SCIENCES";
+	private static final String TECHNOLOGY_TYPE = "TECHNOLOGY";
 	private static final SheetVariantDefinition GENERIC_VARIANT =
 		new SheetVariantDefinition(GENERIC_TYPE, "Fiche générique", 1, "classpath:prompts/sheet-generation-generic.st");
 	private static final SheetVariantDefinition HISTORY_GEOGRAPHY_VARIANT =
@@ -39,6 +42,15 @@ public class SheetVariantRegistry {
 	private static final SheetVariantDefinition FRENCH_METHOD_VARIANT =
 		new SheetVariantDefinition(
 			FRENCH_METHOD_TYPE, "Méthode", 1, "classpath:prompts/sheet-generation-french-method.st");
+	private static final SheetVariantDefinition PHYSICS_CHEMISTRY_VARIANT =
+		new SheetVariantDefinition(PHYSICS_CHEMISTRY_TYPE, "Sciences physiques", 1,
+			"classpath:prompts/sheet-generation-physics-chemistry.st");
+	private static final SheetVariantDefinition LIFE_EARTH_SCIENCES_VARIANT =
+		new SheetVariantDefinition(LIFE_EARTH_SCIENCES_TYPE, "SVT", 1,
+			"classpath:prompts/sheet-generation-life-earth-sciences.st");
+	private static final SheetVariantDefinition TECHNOLOGY_VARIANT =
+		new SheetVariantDefinition(TECHNOLOGY_TYPE, "Technologie", 1,
+			"classpath:prompts/sheet-generation-technology.st");
 
 	private final Map<SheetVariantKey, SheetVariantDefinition> variants;
 
@@ -54,6 +66,11 @@ public class SheetVariantRegistry {
 		configured.put(new SheetVariantKey(Subject.FRENCH, FRENCH_GRAMMAR_TYPE), FRENCH_GRAMMAR_VARIANT);
 		configured.put(new SheetVariantKey(Subject.FRENCH, FRENCH_WORK_TYPE), FRENCH_WORK_VARIANT);
 		configured.put(new SheetVariantKey(Subject.FRENCH, FRENCH_METHOD_TYPE), FRENCH_METHOD_VARIANT);
+		configured.put(new SheetVariantKey(Subject.PHYSICS_CHEMISTRY, PHYSICS_CHEMISTRY_TYPE),
+			PHYSICS_CHEMISTRY_VARIANT);
+		configured.put(new SheetVariantKey(Subject.LIFE_AND_EARTH_SCIENCES, LIFE_EARTH_SCIENCES_TYPE),
+			LIFE_EARTH_SCIENCES_VARIANT);
+		configured.put(new SheetVariantKey(Subject.TECHNOLOGY, TECHNOLOGY_TYPE), TECHNOLOGY_VARIANT);
 		this.variants = Map.copyOf(configured);
 	}
 

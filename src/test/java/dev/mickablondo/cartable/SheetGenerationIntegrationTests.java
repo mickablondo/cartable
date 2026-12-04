@@ -20,6 +20,9 @@ import dev.mickablondo.cartable.sheet.FrenchMethodStep;
 import dev.mickablondo.cartable.sheet.FrenchWorkCharacter;
 import dev.mickablondo.cartable.sheet.FrenchWorkQuote;
 import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthStructure;
 import dev.mickablondo.cartable.sheet.MathCommonError;
 import dev.mickablondo.cartable.sheet.MathExample;
 import dev.mickablondo.cartable.sheet.MathFormula;
@@ -28,6 +31,9 @@ import dev.mickablondo.cartable.sheet.MathProperty;
 import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.MathTheorem;
 import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.SheetDefinition;
@@ -39,6 +45,9 @@ import dev.mickablondo.cartable.sheet.SheetQueryService;
 import dev.mickablondo.cartable.sheet.SheetStatement;
 import dev.mickablondo.cartable.sheet.SheetVerificationService;
 import dev.mickablondo.cartable.sheet.SheetVerified;
+import dev.mickablondo.cartable.sheet.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.TechnologySheet;
 import dev.mickablondo.cartable.sheet.UnavailableSheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographyCourseContent;
@@ -53,6 +62,13 @@ import dev.mickablondo.cartable.sheet.internal.model.math.MathCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathFormulaDraft;
 import dev.mickablondo.cartable.sheet.internal.model.math.MathSheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
+import dev.mickablondo.cartable.sheet.internal.model.life.LifeEarthCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.life.LifeEarthSheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistryCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistryFormulaDraft;
+import dev.mickablondo.cartable.sheet.internal.model.physics.PhysicsChemistrySheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologyCourseContent;
+import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetDraft;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
@@ -151,7 +167,8 @@ class SheetGenerationIntegrationTests {
 		clearInvocations(chatClient);
 		vectorStore.add(List.of(
 			Document.builder()
-				.text("Les objets techniques répondent à un besoin.")
+				.text("Les objets techniques répondent à un besoin. Le système est composé d'un capteur et d'un moteur. "
+					+ "Le capteur détecte l'entrée. Le moteur produit le mouvement.")
 				.metadata(Map.of(
 					"origin", "COURSE",
 					"subject", Subject.TECHNOLOGY.name(),
@@ -207,6 +224,28 @@ class SheetGenerationIntegrationTests {
 					"level", "3ème",
 					"chapter", "Chapitre 3 - Grammaire et écriture",
 					"sourceFile", "francais.docx"))
+				.build(),
+			Document.builder()
+				.text("La vitesse est le quotient de la distance parcourue par la durée du trajet : "
+					+ "v = d / t [formule à vérifier]. La distance d s'exprime en mètre (m) et la durée t "
+					+ "en seconde (s). Voir le schéma de l'expérience.")
+				.metadata(Map.of(
+					"origin", "COURSE",
+					"subject", Subject.PHYSICS_CHEMISTRY.name(),
+					"level", "3ème",
+					"chapter", "Chapitre 4 - Vitesse",
+					"sourceFile", "physique.docx"))
+				.build(),
+			Document.builder()
+				.text("La cellule possède une membrane et un noyau. La membrane délimite la cellule. "
+					+ "Le noyau contient l'information génétique. L'observation montre une membrane autour "
+					+ "du noyau. On en conclut que la cellule possède une organisation.")
+				.metadata(Map.of(
+					"origin", "COURSE",
+					"subject", Subject.LIFE_AND_EARTH_SCIENCES.name(),
+					"level", "3ème",
+					"chapter", "Chapitre 5 - Cellule",
+					"sourceFile", "svt.docx"))
 				.build()));
 	}
 
@@ -463,6 +502,115 @@ class SheetGenerationIntegrationTests {
 
 		assertTrue(exception.getMessage().contains("l'exemple doit être recopié exactement"));
 		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+	}
+
+	@Test
+	void generatesPhysicsChemistrySheetWithVerbatimFormulaAndUnits() {
+		fixPhysicsChemistryChatClientResponse(validPhysicsChemistryDraft());
+
+		PhysicsChemistrySheet sheet = (PhysicsChemistrySheet) sheetGenerationService.generate(
+			"Vitesse", Subject.PHYSICS_CHEMISTRY, "PHYSICS_CHEMISTRY");
+
+		assertEquals("PHYSICS_CHEMISTRY", sheet.sheetType());
+		assertEquals("v = d / t", sheet.formulasAndEquations().getFirst().expression());
+		assertTrue(sheet.formulasAndEquations().getFirst().requiresVerification());
+		assertEquals("m", sheet.formulasAndEquations().getFirst().quantities().getFirst().unit());
+		assertTrue(sheet.limitations().stream().anyMatch(value -> value.contains("schéma")));
+		assertTrue(sheet.limitations().stream().anyMatch(value -> value.contains("[formule à vérifier]")));
+		assertTrue(suppliedPrompts.getFirst().contains("Reproduis l'expression exactement"));
+		assertTrue(suppliedPrompts.getFirst().contains("Ne décris ni ne reconstitue un schéma"));
+		assertTrue(suppliedPrompts.getFirst().contains("Aucun exemple chiffré n'est demandé"));
+		assertInstanceOf(PhysicsChemistrySheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Formules et équations"));
+		assertTrue(markdown.contains("v = d / t [formule à vérifier]"));
+		assertTrue(markdown.contains("unité : m [C1]"));
+		assertTrue(markdown.contains("lecture n'est pas prise en charge"));
+	}
+
+	@Test
+	void refusesPhysicsFormulaThatWasNotCopiedFromCourse() {
+		PhysicsChemistrySheetDraft draft = validPhysicsChemistryDraft();
+		PhysicsChemistryCourseContent content = new PhysicsChemistryCourseContent(
+			draft.courseContent().keyConcepts(),
+			draft.courseContent().definitions(),
+			draft.courseContent().laws(),
+			List.of(new PhysicsChemistryFormulaDraft(
+				"Vitesse", "v = d + t", "Formule du cours.", List.of(), List.of("C1"))));
+		fixPhysicsChemistryChatClientResponse(new PhysicsChemistrySheetDraft(
+			draft.theme(), content, draft.generalKnowledge(), draft.limitations()));
+
+		assertThrows(IllegalStateException.class,
+			() -> sheetGenerationService.generate("Vitesse", Subject.PHYSICS_CHEMISTRY, "PHYSICS_CHEMISTRY"));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+	}
+
+	@Test
+	void refusesPhysicsUnitThatWasNotCopiedFromCourse() {
+		PhysicsChemistrySheetDraft draft = validPhysicsChemistryDraft();
+		PhysicsChemistryFormulaDraft formula = draft.courseContent().formulasAndEquations().getFirst();
+		PhysicsChemistryCourseContent content = new PhysicsChemistryCourseContent(
+			draft.courseContent().keyConcepts(),
+			draft.courseContent().definitions(),
+			draft.courseContent().laws(),
+			List.of(new PhysicsChemistryFormulaDraft(
+				formula.name(),
+				formula.expression(),
+				formula.explanation(),
+				List.of(
+					new PhysicsChemistryQuantity("d", "distance", "km", List.of("C1")),
+					formula.quantities().get(1)),
+				formula.sourceIds())));
+		fixPhysicsChemistryChatClientResponse(new PhysicsChemistrySheetDraft(
+			draft.theme(), content, draft.generalKnowledge(), draft.limitations()));
+
+		IllegalStateException exception = assertThrows(IllegalStateException.class,
+			() -> sheetGenerationService.generate("Vitesse", Subject.PHYSICS_CHEMISTRY, "PHYSICS_CHEMISTRY"));
+
+		assertTrue(exception.getMessage().contains("l'unité doit être recopiée"));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+	}
+
+	@Test
+	void generatesLifeEarthSciencesSheetWithSourcedProcessesObservationsAndConclusions() {
+		fixLifeEarthChatClientResponse(validLifeEarthDraft());
+
+		LifeEarthSciencesSheet sheet = (LifeEarthSciencesSheet) sheetGenerationService.generate(
+			"Cellule", Subject.LIFE_AND_EARTH_SCIENCES, "LIFE_EARTH_SCIENCES");
+
+		assertEquals("LIFE_EARTH_SCIENCES", sheet.sheetType());
+		assertEquals("Noyau", sheet.structures().getFirst().name());
+		assertEquals(1, sheet.processes().getFirst().steps().size());
+		assertEquals(List.of("C1"), sheet.observations().getFirst().sourceIds());
+		assertInstanceOf(LifeEarthSciencesSheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Structures"));
+		assertTrue(markdown.contains("### Processus"));
+		assertTrue(markdown.contains("1. La membrane délimite la cellule. [C1]"));
+		assertTrue(markdown.contains("### Observations"));
+		assertTrue(markdown.contains("### Conclusions"));
+		assertTrue(suppliedPrompts.getFirst().contains("Ne transforme pas une hypothèse en observation"));
+	}
+
+	@Test
+	void generatesTechnologySheetWithSourcedPurposeFunctionsAndOperatingPrinciple() {
+		fixTechnologyChatClientResponse(validTechnologyDraft());
+
+		TechnologySheet sheet = (TechnologySheet) sheetGenerationService.generate(
+			"Objets techniques", Subject.TECHNOLOGY, "TECHNOLOGY");
+
+		assertEquals("TECHNOLOGY", sheet.sheetType());
+		assertEquals("Répondre à un besoin.", sheet.purpose().text());
+		assertEquals("Capteur", sheet.components().getFirst().name());
+		assertInstanceOf(TechnologySheet.class, sheetQueryService.findById(sheet.id()).orElseThrow());
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("### Besoin ou but"));
+		assertTrue(markdown.contains("### Fonctions"));
+		assertTrue(markdown.contains("### Composants"));
+		assertTrue(markdown.contains("### Principe de fonctionnement"));
+		assertTrue(markdown.contains("1. Le capteur détecte l'entrée. [C1]"));
+		assertTrue(suppliedPrompts.getFirst().contains("N'ajoute aucune étape absente des passages"));
 	}
 
 	@Test
@@ -752,6 +900,62 @@ class SheetGenerationIntegrationTests {
 			List.of());
 	}
 
+	private static PhysicsChemistrySheetDraft validPhysicsChemistryDraft() {
+		return new PhysicsChemistrySheetDraft(
+			"Vitesse",
+			new PhysicsChemistryCourseContent(
+				List.of(new SheetStatement("La vitesse dépend de la distance et de la durée.", List.of("C1"))),
+				List.of(new SheetDefinition(
+					"Vitesse", "Quotient de la distance parcourue par la durée du trajet.", List.of("C1"))),
+				List.of(),
+				List.of(new PhysicsChemistryFormulaDraft(
+					"Vitesse",
+					"v = d / t",
+					"Quotient de la distance parcourue par la durée du trajet.",
+					List.of(
+						new PhysicsChemistryQuantity("d", "distance", "m", List.of("C1")),
+						new PhysicsChemistryQuantity("t", "durée", "s", List.of("C1"))),
+					List.of("C1")))),
+			List.of(),
+			List.of());
+	}
+
+	private static LifeEarthSheetDraft validLifeEarthDraft() {
+		return new LifeEarthSheetDraft(
+			"Cellule",
+			new LifeEarthCourseContent(
+				List.of(new SheetStatement("La cellule possède une membrane et un noyau.", List.of("C1"))),
+				List.of(new SheetDefinition("Cellule", "Unité présentant une membrane et un noyau.", List.of("C1"))),
+				List.of(new LifeEarthStructure("Noyau", "Contient l'information génétique.", List.of("C1"))),
+				List.of(new LifeEarthProcess(
+					"Délimitation cellulaire",
+					List.of(new SheetStatement("La membrane délimite la cellule.", List.of("C1"))),
+					List.of("C1"))),
+				List.of(new SheetStatement(
+					"L'observation montre une membrane autour du noyau.", List.of("C1"))),
+				List.of(new SheetStatement(
+					"On en conclut que la cellule possède une organisation.", List.of("C1")))),
+			List.of(),
+			List.of());
+	}
+
+	private static TechnologySheetDraft validTechnologyDraft() {
+		return new TechnologySheetDraft(
+			"Objets techniques",
+			new TechnologyCourseContent(
+				List.of(new SheetStatement("Les objets techniques répondent à un besoin.", List.of("C1"))),
+				List.of(),
+				new SheetStatement("Répondre à un besoin.", List.of("C1")),
+				List.of(new TechnologyFunction(
+					"Détecter", "Le capteur détecte l'entrée.", List.of("C1"))),
+				List.of(
+					new TechnologyComponent("Capteur", "Détecte l'entrée.", List.of("C1")),
+					new TechnologyComponent("Moteur", "Produit le mouvement.", List.of("C1"))),
+				List.of(new SheetStatement("Le capteur détecte l'entrée.", List.of("C1")))),
+			List.of(),
+			List.of());
+	}
+
 	private static FrenchGrammarSheetDraft validFrenchGrammarDraft() {
 		return new FrenchGrammarSheetDraft(
 			"Accord du verbe",
@@ -892,6 +1096,37 @@ class SheetGenerationIntegrationTests {
 		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
 		when(request.call()).thenReturn(call);
 		when(call.entity(FrenchMethodSheetDraft.class)).thenReturn(response);
+	}
+
+	private void fixPhysicsChemistryChatClientResponse(PhysicsChemistrySheetDraft response) {
+		fixStructuredChatClientResponse(PhysicsChemistrySheetDraft.class, response);
+	}
+
+	private void fixLifeEarthChatClientResponse(LifeEarthSheetDraft response) {
+		fixStructuredChatClientResponse(LifeEarthSheetDraft.class, response);
+	}
+
+	private void fixTechnologyChatClientResponse(TechnologySheetDraft response) {
+		fixStructuredChatClientResponse(TechnologySheetDraft.class, response);
+	}
+
+	private <T> void fixStructuredChatClientResponse(Class<T> responseType, T response) {
+		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
+		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
+		PromptSystemSpec systemSpec = mock(PromptSystemSpec.class);
+		doAnswer(invocation -> {
+			suppliedPrompts.add(invocation.getArgument(0, String.class));
+			return systemSpec;
+		}).when(systemSpec).text(anyString());
+		when(systemSpec.param(anyString(), any())).thenReturn(systemSpec);
+		when(chatClient.prompt()).thenReturn(request);
+		doAnswer(invocation -> {
+			Consumer<PromptSystemSpec> system = invocation.getArgument(0);
+			system.accept(systemSpec);
+			return request;
+		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
+		when(request.call()).thenReturn(call);
+		when(call.entity(responseType)).thenReturn(response);
 	}
 
 	@TestConfiguration(proxyBeanMethods = false)
