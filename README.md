@@ -157,3 +157,9 @@ docker compose exec ollama ollama pull bge-m3
 - Les affirmations issues du cours ou du référentiel gardent leurs `sourceIds`. Les exemples de grammaire et les citations d'œuvre doivent correspondre exactement à un passage de cours cité.
 - Une citation d'œuvre de plus de 30 mots est refusée. La limite est configurable avec `CARTABLE_SHEET_FRENCH_MAX_QUOTE_WORDS` (valeur par défaut : 30). Les prompts demandent de reformuler et interdisent les longs extraits.
 - Les trois variantes sont stockées dans `variant_data`, affichées dans la fiche et dans l'export Markdown. Les tests utilisent des réponses fixes d'un faux `ChatClient`; aucun modèle réel n'est appelé automatiquement.
+
+#### v3.5 — Fiches de sciences physiques, SVT et technologie
+- Les variantes `PHYSICS_CHEMISTRY`, `LIFE_EARTH_SCIENCES` et `TECHNOLOGY` ajoutent respectivement les formules et grandeurs, les structures/processus/observations/conclusions, et le besoin/fonctions/composants/principe de fonctionnement.
+- Les formules et unités de sciences physiques doivent être recopiées depuis un passage de cours cité ; un marqueur `[formule à vérifier]` est conservé. Aucun champ d'exemple n'est généré pour ces variantes.
+- Les schémas ne sont pas interprétés. Une référence détectée dans le texte extrait est ajoutée aux limitations et le prompt demande aussi de signaler toute dépendance à un schéma.
+- Le contenu reste dans `variant_data` sans nouvelle migration. La fiche web et l'export Markdown affichent les sections et citations ; les tests utilisent des réponses fixes du faux `ChatClient`, sans appel à un modèle réel.

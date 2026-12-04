@@ -19,6 +19,9 @@ import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
 import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
 import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
 import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.LifeEarthStructure;
 import dev.mickablondo.cartable.sheet.MathCommonError;
 import dev.mickablondo.cartable.sheet.MathExample;
 import dev.mickablondo.cartable.sheet.MathFormula;
@@ -26,6 +29,9 @@ import dev.mickablondo.cartable.sheet.MathMethod;
 import dev.mickablondo.cartable.sheet.MathProperty;
 import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.MathTheorem;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.SheetDefinition;
 import dev.mickablondo.cartable.sheet.SheetGeneralKnowledge;
 import dev.mickablondo.cartable.sheet.SheetMarkdownExportService;
@@ -33,6 +39,9 @@ import dev.mickablondo.cartable.sheet.SheetQueryService;
 import dev.mickablondo.cartable.sheet.SheetSource;
 import dev.mickablondo.cartable.sheet.SheetStatement;
 import dev.mickablondo.cartable.sheet.SheetStatus;
+import dev.mickablondo.cartable.sheet.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.TechnologySheet;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -79,6 +88,18 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 
 	private static void appendCourseContent(
 			StringBuilder markdown, Sheet sheet, Map<String, SheetSource> sources) {
+			if (sheet instanceof PhysicsChemistrySheet physicsChemistrySheet) {
+				appendPhysicsChemistryContent(markdown, physicsChemistrySheet, sources);
+				return;
+			}
+			if (sheet instanceof LifeEarthSciencesSheet lifeEarthSciencesSheet) {
+				appendLifeEarthSciencesContent(markdown, lifeEarthSciencesSheet, sources);
+				return;
+			}
+			if (sheet instanceof TechnologySheet technologySheet) {
+				appendTechnologyContent(markdown, technologySheet, sources);
+				return;
+			}
 			if (sheet instanceof FrenchGrammarSheet frenchGrammarSheet) {
 				appendFrenchGrammarContent(markdown, frenchGrammarSheet, sources);
 				return;
@@ -112,6 +133,106 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		appendStatements(markdown, "### Notions clés", sheet.keyConcepts(), sources);
 		appendDefinitions(markdown, definitions, sources);
 		appendStatements(markdown, "### Repères", landmarks, sources);
+	}
+
+	private static void appendPhysicsChemistryContent(
+			StringBuilder markdown, PhysicsChemistrySheet sheet, Map<String, SheetSource> sources) {
+		if (sheet.keyConcepts().isEmpty() && sheet.definitions().isEmpty() && sheet.laws().isEmpty()
+				&& sheet.formulasAndEquations().isEmpty()) {
+			return;
+		}
+		markdown.append("## Contenu issu du cours et du référentiel — avec sources\n\n");
+		appendStatements(markdown, "### Notions clés", sheet.keyConcepts(), sources);
+		appendDefinitions(markdown, sheet.definitions(), sources);
+		appendStatements(markdown, "### Lois et principes", sheet.laws(), sources);
+		if (!sheet.formulasAndEquations().isEmpty()) {
+			markdown.append("### Formules et équations\n\n");
+			for (PhysicsChemistryFormula formula : sheet.formulasAndEquations()) {
+				markdown.append("- **").append(requiredText(formula.name())).append("** : ")
+					.append(requiredText(formula.expression()));
+				if (formula.requiresVerification()) {
+					markdown.append(" [formule à vérifier]");
+				}
+				markdown.append(" — ").append(requiredText(formula.explanation())).append(" ")
+					.append(citations(formula.sourceIds(), sources)).append('\n');
+				for (PhysicsChemistryQuantity quantity : formula.quantities()) {
+					markdown.append("  - **").append(requiredText(quantity.symbol())).append("** (")
+						.append(requiredText(quantity.name())).append("), unité : ")
+						.append(requiredText(quantity.unit())).append(" ")
+						.append(citations(quantity.sourceIds(), sources)).append('\n');
+				}
+			}
+			markdown.append('\n');
+		}
+	}
+
+	private static void appendLifeEarthSciencesContent(
+			StringBuilder markdown, LifeEarthSciencesSheet sheet, Map<String, SheetSource> sources) {
+		if (sheet.keyConcepts().isEmpty() && sheet.definitions().isEmpty() && sheet.structures().isEmpty()
+				&& sheet.processes().isEmpty() && sheet.observations().isEmpty() && sheet.conclusions().isEmpty()) {
+			return;
+		}
+		markdown.append("## Contenu issu du cours et du référentiel — avec sources\n\n");
+		appendStatements(markdown, "### Notions clés", sheet.keyConcepts(), sources);
+		appendDefinitions(markdown, sheet.definitions(), sources);
+		if (!sheet.structures().isEmpty()) {
+			markdown.append("### Structures\n\n");
+			for (LifeEarthStructure structure : sheet.structures()) {
+				markdown.append("- **").append(requiredText(structure.name())).append("** — ")
+					.append(requiredText(structure.role())).append(" ")
+					.append(citations(structure.sourceIds(), sources)).append('\n');
+			}
+			markdown.append('\n');
+		}
+		if (!sheet.processes().isEmpty()) {
+			markdown.append("### Processus\n\n");
+			for (LifeEarthProcess process : sheet.processes()) {
+				markdown.append("**").append(requiredText(process.name())).append("** ")
+					.append(citations(process.sourceIds(), sources)).append("\n\n");
+				for (int index = 0; index < process.steps().size(); index++) {
+					SheetStatement step = process.steps().get(index);
+					markdown.append(index + 1).append(". ").append(requiredText(step.text())).append(" ")
+						.append(citations(step.sourceIds(), sources)).append('\n');
+				}
+				markdown.append('\n');
+			}
+		}
+		appendStatements(markdown, "### Observations", sheet.observations(), sources);
+		appendStatements(markdown, "### Conclusions", sheet.conclusions(), sources);
+	}
+
+	private static void appendTechnologyContent(
+			StringBuilder markdown, TechnologySheet sheet, Map<String, SheetSource> sources) {
+		if (sheet.keyConcepts().isEmpty() && sheet.definitions().isEmpty() && sheet.purpose() == null
+				&& sheet.functions().isEmpty() && sheet.components().isEmpty()
+				&& sheet.operatingPrinciple().isEmpty()) {
+			return;
+		}
+		markdown.append("## Contenu issu du cours et du référentiel — avec sources\n\n");
+		appendStatements(markdown, "### Notions clés", sheet.keyConcepts(), sources);
+		appendDefinitions(markdown, sheet.definitions(), sources);
+		if (sheet.purpose() != null) {
+			appendStatements(markdown, "### Besoin ou but", List.of(sheet.purpose()), sources);
+		}
+		if (!sheet.functions().isEmpty()) {
+			markdown.append("### Fonctions\n\n");
+			for (TechnologyFunction function : sheet.functions()) {
+				markdown.append("- **").append(requiredText(function.name())).append("** — ")
+					.append(requiredText(function.description())).append(" ")
+					.append(citations(function.sourceIds(), sources)).append('\n');
+			}
+			markdown.append('\n');
+		}
+		if (!sheet.components().isEmpty()) {
+			markdown.append("### Composants\n\n");
+			for (TechnologyComponent component : sheet.components()) {
+				markdown.append("- **").append(requiredText(component.name())).append("** — ")
+					.append(requiredText(component.role())).append(" ")
+					.append(citations(component.sourceIds(), sources)).append('\n');
+			}
+			markdown.append('\n');
+		}
+		appendOrderedStatements(markdown, "### Principe de fonctionnement", sheet.operatingPrinciple(), sources);
 	}
 
 	private static void appendFrenchGrammarContent(
@@ -372,6 +493,23 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append(heading).append("\n\n");
 		for (SheetStatement statement : statements) {
 			markdown.append("- ").append(requiredText(statement.text()))
+				.append(" ").append(citations(statement.sourceIds(), sources)).append('\n');
+		}
+		markdown.append('\n');
+	}
+
+	private static void appendOrderedStatements(
+			StringBuilder markdown,
+			String heading,
+			List<SheetStatement> statements,
+			Map<String, SheetSource> sources) {
+		if (statements.isEmpty()) {
+			return;
+		}
+		markdown.append(heading).append("\n\n");
+		for (int index = 0; index < statements.size(); index++) {
+			SheetStatement statement = statements.get(index);
+			markdown.append(index + 1).append(". ").append(requiredText(statement.text()))
 				.append(" ").append(citations(statement.sourceIds(), sources)).append('\n');
 		}
 		markdown.append('\n');

@@ -9,14 +9,17 @@ import dev.mickablondo.cartable.sheet.FrenchGrammarSheet;
 import dev.mickablondo.cartable.sheet.FrenchMethodSheet;
 import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
 import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
 import dev.mickablondo.cartable.sheet.MathSheet;
 import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.Sheet;
 import dev.mickablondo.cartable.sheet.SheetGenerationService;
 import dev.mickablondo.cartable.sheet.SheetMarkdownExportService;
 import dev.mickablondo.cartable.sheet.SheetQueryService;
 import dev.mickablondo.cartable.sheet.SheetStatus;
 import dev.mickablondo.cartable.sheet.SheetVerificationService;
+import dev.mickablondo.cartable.sheet.TechnologySheet;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -101,6 +104,11 @@ class SheetController {
 		FrenchGrammarSheet frenchGrammarSheet = sheet instanceof FrenchGrammarSheet value ? value : null;
 		FrenchWorkSheet frenchWorkSheet = sheet instanceof FrenchWorkSheet value ? value : null;
 		FrenchMethodSheet frenchMethodSheet = sheet instanceof FrenchMethodSheet value ? value : null;
+		PhysicsChemistrySheet physicsChemistrySheet =
+			sheet instanceof PhysicsChemistrySheet value ? value : null;
+		LifeEarthSciencesSheet lifeEarthSciencesSheet =
+			sheet instanceof LifeEarthSciencesSheet value ? value : null;
+		TechnologySheet technologySheet = sheet instanceof TechnologySheet value ? value : null;
 		model.addAttribute("sheet", sheet);
 		model.addAttribute("genericSheet", genericSheet);
 		model.addAttribute("historyGeographySheet", historyGeographySheet);
@@ -108,6 +116,9 @@ class SheetController {
 		model.addAttribute("frenchGrammarSheet", frenchGrammarSheet);
 		model.addAttribute("frenchWorkSheet", frenchWorkSheet);
 		model.addAttribute("frenchMethodSheet", frenchMethodSheet);
+		model.addAttribute("physicsChemistrySheet", physicsChemistrySheet);
+		model.addAttribute("lifeEarthSciencesSheet", lifeEarthSciencesSheet);
+		model.addAttribute("technologySheet", technologySheet);
 		model.addAttribute("hasCourseContent", !sheet.keyConcepts().isEmpty()
 			|| (genericSheet != null && (!genericSheet.definitions().isEmpty() || !genericSheet.landmarks().isEmpty()))
 			|| (historyGeographySheet != null
@@ -127,7 +138,18 @@ class SheetController {
 					|| !frenchWorkSheet.themes().isEmpty() || !frenchWorkSheet.writingTechniques().isEmpty()
 					|| !frenchWorkSheet.quotes().isEmpty()))
 			|| (frenchMethodSheet != null
-				&& (!frenchMethodSheet.steps().isEmpty() || !frenchMethodSheet.tips().isEmpty())));
+				&& (!frenchMethodSheet.steps().isEmpty() || !frenchMethodSheet.tips().isEmpty()))
+			|| (physicsChemistrySheet != null
+				&& (!physicsChemistrySheet.definitions().isEmpty() || !physicsChemistrySheet.laws().isEmpty()
+					|| !physicsChemistrySheet.formulasAndEquations().isEmpty()))
+			|| (lifeEarthSciencesSheet != null
+				&& (!lifeEarthSciencesSheet.definitions().isEmpty() || !lifeEarthSciencesSheet.structures().isEmpty()
+					|| !lifeEarthSciencesSheet.processes().isEmpty() || !lifeEarthSciencesSheet.observations().isEmpty()
+					|| !lifeEarthSciencesSheet.conclusions().isEmpty()))
+			|| (technologySheet != null
+				&& (!technologySheet.definitions().isEmpty() || technologySheet.purpose() != null
+					|| !technologySheet.functions().isEmpty() || !technologySheet.components().isEmpty()
+					|| !technologySheet.operatingPrinciple().isEmpty())));
 		model.addAttribute("subjectLabel", SubjectOptions.label(sheet.subject()));
 		model.addAttribute("needsVerification", sheet.status() == SheetStatus.TO_VERIFY);
 		return "sheet-detail";

@@ -170,6 +170,144 @@
             </ul>
         </div>
 
+        <div th:if="${physicsChemistrySheet != null and !#lists.isEmpty(physicsChemistrySheet.definitions)}">
+            <h3>Définitions</h3>
+            <ul>
+            <li th:each="definition : ${physicsChemistrySheet.definitions}">
+                <strong th:text="${definition.term}"></strong> —
+                <span th:text="${definition.definition}"></span>
+                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${physicsChemistrySheet != null and !#lists.isEmpty(physicsChemistrySheet.laws)}">
+            <h3>Lois et principes</h3>
+            <ul>
+            <li th:each="law : ${physicsChemistrySheet.laws}">
+                <span th:text="${law.text}"></span>
+                <span th:each="sourceId : ${law.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${physicsChemistrySheet != null and !#lists.isEmpty(physicsChemistrySheet.formulasAndEquations)}">
+            <h3>Formules et équations</h3>
+            <ul>
+            <li th:each="formula : ${physicsChemistrySheet.formulasAndEquations}">
+                <strong th:text="${formula.name}"></strong> :
+                <code th:text="${formula.expression}"></code>
+                <strong th:if="${formula.requiresVerification}">[formule à vérifier]</strong>
+                <span th:text="${' — ' + formula.explanation}"></span>
+                <span th:each="sourceId : ${formula.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <ul>
+                    <li th:each="quantity : ${formula.quantities}">
+                        <strong th:text="${quantity.symbol}"></strong>
+                        <span th:text="${' (' + quantity.name + '), unité : ' + quantity.unit}"></span>
+                        <span th:each="sourceId : ${quantity.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ul>
+            </li>
+            </ul>
+        </div>
+
+        <div th:if="${lifeEarthSciencesSheet != null and !#lists.isEmpty(lifeEarthSciencesSheet.definitions)}">
+            <h3>Définitions</h3>
+            <ul>
+            <li th:each="definition : ${lifeEarthSciencesSheet.definitions}">
+                <strong th:text="${definition.term}"></strong> —
+                <span th:text="${definition.definition}"></span>
+                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${lifeEarthSciencesSheet != null and !#lists.isEmpty(lifeEarthSciencesSheet.structures)}">
+            <h3>Structures</h3>
+            <ul>
+            <li th:each="structure : ${lifeEarthSciencesSheet.structures}">
+                <strong th:text="${structure.name}"></strong> —
+                <span th:text="${structure.role}"></span>
+                <span th:each="sourceId : ${structure.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${lifeEarthSciencesSheet != null and !#lists.isEmpty(lifeEarthSciencesSheet.processes)}">
+            <h3>Processus</h3>
+            <div th:each="process : ${lifeEarthSciencesSheet.processes}">
+                <h4 th:text="${process.name}"></h4>
+                <span th:each="sourceId : ${process.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <ol>
+                    <li th:each="step : ${process.steps}">
+                        <span th:text="${step.text}"></span>
+                        <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    </li>
+                </ol>
+            </div>
+        </div>
+        <div th:if="${lifeEarthSciencesSheet != null and !#lists.isEmpty(lifeEarthSciencesSheet.observations)}">
+            <h3>Observations</h3>
+            <ul>
+            <li th:each="observation : ${lifeEarthSciencesSheet.observations}">
+                <span th:text="${observation.text}"></span>
+                <span th:each="sourceId : ${observation.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${lifeEarthSciencesSheet != null and !#lists.isEmpty(lifeEarthSciencesSheet.conclusions)}">
+            <h3>Conclusions</h3>
+            <ul>
+            <li th:each="conclusion : ${lifeEarthSciencesSheet.conclusions}">
+                <span th:text="${conclusion.text}"></span>
+                <span th:each="sourceId : ${conclusion.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+
+        <div th:if="${technologySheet != null and !#lists.isEmpty(technologySheet.definitions)}">
+            <h3>Définitions</h3>
+            <ul>
+            <li th:each="definition : ${technologySheet.definitions}">
+                <strong th:text="${definition.term}"></strong> —
+                <span th:text="${definition.definition}"></span>
+                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${technologySheet != null and technologySheet.purpose != null}">
+            <h3>Besoin ou but</h3>
+            <p>
+                <span th:text="${technologySheet.purpose.text}"></span>
+                <span th:each="sourceId : ${technologySheet.purpose.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </p>
+        </div>
+        <div th:if="${technologySheet != null and !#lists.isEmpty(technologySheet.functions)}">
+            <h3>Fonctions</h3>
+            <ul>
+            <li th:each="function : ${technologySheet.functions}">
+                <strong th:text="${function.name}"></strong> —
+                <span th:text="${function.description}"></span>
+                <span th:each="sourceId : ${function.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${technologySheet != null and !#lists.isEmpty(technologySheet.components)}">
+            <h3>Composants</h3>
+            <ul>
+            <li th:each="component : ${technologySheet.components}">
+                <strong th:text="${component.name}"></strong> —
+                <span th:text="${component.role}"></span>
+                <span th:each="sourceId : ${component.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+            </li>
+            </ul>
+        </div>
+        <div th:if="${technologySheet != null and !#lists.isEmpty(technologySheet.operatingPrinciple)}">
+            <h3>Principe de fonctionnement</h3>
+            <ol>
+                <li th:each="step : ${technologySheet.operatingPrinciple}">
+                    <span th:text="${step.text}"></span>
+                    <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                </li>
+            </ol>
+        </div>
+
         <div th:if="${frenchGrammarSheet != null}">
             <h3>Règle</h3>
             <p th:if="${frenchGrammarSheet.rule != null}">

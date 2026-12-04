@@ -10,7 +10,8 @@ import dev.mickablondo.cartable.course.Subject;
  * Partie commune aux fiches, indépendamment du contenu propre à leur variante.
  */
 public sealed interface Sheet permits GenericSheet, HistoryGeographySheet, MathSheet, FrenchGrammarSheet,
-		FrenchWorkSheet, FrenchMethodSheet, UnavailableSheet {
+		FrenchWorkSheet, FrenchMethodSheet, PhysicsChemistrySheet, LifeEarthSciencesSheet, TechnologySheet,
+		UnavailableSheet {
 
 	UUID id();
 
