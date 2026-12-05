@@ -4,14 +4,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.sheet.SheetStatus;
-import dev.mickablondo.cartable.sheet.SheetVerificationService;
-import dev.mickablondo.cartable.sheet.SheetVerified;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.api.SheetVerificationService;
+import dev.mickablondo.cartable.sheet.event.SheetVerified;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
 
 @Service
 class SheetVerificationServiceImpl implements SheetVerificationService {

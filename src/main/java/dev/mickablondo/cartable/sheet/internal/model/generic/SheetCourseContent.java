@@ -2,8 +2,10 @@ package dev.mickablondo.cartable.sheet.internal.model.generic;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu de la fiche étayé par des passages de cours ou du référentiel.

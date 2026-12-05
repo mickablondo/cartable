@@ -2,8 +2,10 @@ package dev.mickablondo.cartable.sheet.internal.model.physics;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu de sciences physiques étayé par des passages.

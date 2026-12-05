@@ -2,9 +2,9 @@ package dev.mickablondo.cartable.course.internal.search;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.course.CoursePassage;
-import dev.mickablondo.cartable.course.CourseSearchService;
-import dev.mickablondo.cartable.course.Subject;
+import dev.mickablondo.cartable.course.model.CoursePassage;
+import dev.mickablondo.cartable.course.api.CourseSearchService;
+import dev.mickablondo.cartable.course.model.Subject;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;

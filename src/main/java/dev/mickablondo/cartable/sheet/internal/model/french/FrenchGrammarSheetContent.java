@@ -2,8 +2,9 @@ package dev.mickablondo.cartable.sheet.internal.model.french;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.FrenchExample;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.french.FrenchExample;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu spécialisé de grammaire conservé dans variant_data.

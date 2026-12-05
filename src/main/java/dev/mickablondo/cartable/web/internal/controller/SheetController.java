@@ -3,23 +3,23 @@ package dev.mickablondo.cartable.web.internal.controller;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.sheet.GenericSheet;
-import dev.mickablondo.cartable.sheet.FrenchGrammarSheet;
-import dev.mickablondo.cartable.sheet.FrenchMethodSheet;
-import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
-import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
-import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
-import dev.mickablondo.cartable.sheet.MathSheet;
-import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
-import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
-import dev.mickablondo.cartable.sheet.Sheet;
-import dev.mickablondo.cartable.sheet.SheetGenerationService;
-import dev.mickablondo.cartable.sheet.SheetMarkdownExportService;
-import dev.mickablondo.cartable.sheet.SheetQueryService;
-import dev.mickablondo.cartable.sheet.SheetStatus;
-import dev.mickablondo.cartable.sheet.SheetVerificationService;
-import dev.mickablondo.cartable.sheet.TechnologySheet;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.sheet.model.GenericSheet;
+import dev.mickablondo.cartable.sheet.model.FrenchGrammarSheet;
+import dev.mickablondo.cartable.sheet.model.FrenchMethodSheet;
+import dev.mickablondo.cartable.sheet.model.FrenchWorkSheet;
+import dev.mickablondo.cartable.sheet.model.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.model.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.model.MathSheet;
+import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
+import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
+import dev.mickablondo.cartable.sheet.api.SheetQueryService;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.api.SheetVerificationService;
+import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
 
 @Controller
 class SheetController {

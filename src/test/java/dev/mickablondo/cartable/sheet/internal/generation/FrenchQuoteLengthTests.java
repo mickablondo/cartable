@@ -3,16 +3,16 @@ package dev.mickablondo.cartable.sheet.internal.generation;
 import java.util.List;
 import java.util.function.Consumer;
 
-import dev.mickablondo.cartable.course.CoursePassage;
-import dev.mickablondo.cartable.course.CourseSearchService;
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.reference.ReferenceSearchService;
-import dev.mickablondo.cartable.sheet.FrenchWorkQuote;
+import dev.mickablondo.cartable.course.model.CoursePassage;
+import dev.mickablondo.cartable.course.api.CourseSearchService;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.reference.api.ReferenceSearchService;
+import dev.mickablondo.cartable.sheet.model.french.FrenchWorkQuote;
 import dev.mickablondo.cartable.sheet.internal.generation.configuration.SheetVariantRegistry;
 import dev.mickablondo.cartable.sheet.internal.model.french.FrenchWorkCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.french.FrenchWorkSheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClient.PromptSystemSpec;
@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 class FrenchQuoteLengthTests {
 

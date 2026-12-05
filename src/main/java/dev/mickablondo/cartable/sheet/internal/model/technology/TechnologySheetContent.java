@@ -2,10 +2,12 @@ package dev.mickablondo.cartable.sheet.internal.model.technology;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetStatement;
-import dev.mickablondo.cartable.sheet.TechnologyComponent;
-import dev.mickablondo.cartable.sheet.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu spécialisé de technologie conservé dans variant_data.

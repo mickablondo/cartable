@@ -2,8 +2,8 @@ package dev.mickablondo.cartable.web.internal.controller;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.course.CourseQueryService;
-import dev.mickablondo.cartable.course.CourseStatus;
+import dev.mickablondo.cartable.course.api.CourseQueryService;
+import dev.mickablondo.cartable.course.model.CourseStatus;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

@@ -6,7 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.sun.net.httpserver.HttpServer;
-import dev.mickablondo.cartable.reference.ReferenceImportException;
+import dev.mickablondo.cartable.reference.exception.ReferenceImportException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

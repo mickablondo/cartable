@@ -4,9 +4,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.sheet.SheetTypeOption;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import org.springframework.stereotype.Component;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 
 /**
  * Correspondance explicite entre matière et types proposés à l'utilisateur.

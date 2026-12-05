@@ -10,11 +10,11 @@ import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
-import dev.mickablondo.cartable.course.CoursePageImage;
-import dev.mickablondo.cartable.course.CoursePageReview;
-import dev.mickablondo.cartable.course.CourseReviewException;
-import dev.mickablondo.cartable.course.CourseReviewService;
-import dev.mickablondo.cartable.course.CourseStatus;
+import dev.mickablondo.cartable.course.model.CoursePageImage;
+import dev.mickablondo.cartable.course.model.CoursePageReview;
+import dev.mickablondo.cartable.course.exception.CourseReviewException;
+import dev.mickablondo.cartable.course.api.CourseReviewService;
+import dev.mickablondo.cartable.course.model.CourseStatus;
 import dev.mickablondo.cartable.course.internal.event.CourseTextValidated;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.rendering.PDFRenderer;

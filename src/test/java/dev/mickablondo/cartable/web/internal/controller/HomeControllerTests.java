@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import dev.mickablondo.cartable.course.CourseQueryService;
-import dev.mickablondo.cartable.course.CourseSummary;
-import dev.mickablondo.cartable.course.CourseStatus;
-import dev.mickablondo.cartable.course.Subject;
+import dev.mickablondo.cartable.course.api.CourseQueryService;
+import dev.mickablondo.cartable.course.model.CourseSummary;
+import dev.mickablondo.cartable.course.model.CourseStatus;
+import dev.mickablondo.cartable.course.model.Subject;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

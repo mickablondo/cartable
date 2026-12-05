@@ -7,13 +7,14 @@ import static org.mockito.Mockito.mock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import dev.mickablondo.cartable.course.CourseImportException;
+import dev.mickablondo.cartable.course.exception.CourseImportException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.unit.DataSize;
+import dev.mickablondo.cartable.course.model.Subject;
 
 class CourseImportServiceImplTests {
 
@@ -24,7 +25,7 @@ class CourseImportServiceImplTests {
 		CourseImportServiceImpl service = service(directory, limits(1, 3, 3, 2));
 
 		CourseImportException exception = assertThrows(CourseImportException.class,
-			() -> service.importCourse(java.util.List.of(first, second), dev.mickablondo.cartable.course.Subject.FRENCH));
+			() -> service.importCourse(java.util.List.of(first, second), dev.mickablondo.cartable.course.model.Subject.FRENCH));
 
 		assertThat(exception.getReason()).isEqualTo(CourseImportException.Reason.TOO_MANY_IMAGES);
 		assertThat(exception.getMessage()).contains("plus de 1 images");
@@ -36,7 +37,7 @@ class CourseImportServiceImplTests {
 		CourseImportServiceImpl service = service(directory, limits(1, 3, 3, 2));
 
 		CourseImportException exception = assertThrows(CourseImportException.class,
-			() -> service.importCourse(image, dev.mickablondo.cartable.course.Subject.FRENCH));
+			() -> service.importCourse(image, dev.mickablondo.cartable.course.model.Subject.FRENCH));
 
 		assertThat(exception.getReason()).isEqualTo(CourseImportException.Reason.FILE_TOO_LARGE);
 		assertThat(exception.getMessage()).contains("dépasse la limite configurée");
@@ -48,7 +49,7 @@ class CourseImportServiceImplTests {
 		CourseImportServiceImpl service = service(directory, limits(1, 3, 3, 2));
 
 		CourseImportException exception = assertThrows(CourseImportException.class,
-			() -> service.importCourse(pdf, dev.mickablondo.cartable.course.Subject.FRENCH));
+			() -> service.importCourse(pdf, dev.mickablondo.cartable.course.model.Subject.FRENCH));
 
 		assertThat(exception.getReason()).isEqualTo(CourseImportException.Reason.FILE_TOO_LARGE);
 	}

@@ -2,9 +2,9 @@ package dev.mickablondo.cartable.web.internal.controller;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.reference.ReferenceUpdateIssue;
-import dev.mickablondo.cartable.reference.ReferenceUpdateReport;
-import dev.mickablondo.cartable.reference.ReferenceUpdateService;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateIssue;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateReport;
+import dev.mickablondo.cartable.reference.api.ReferenceUpdateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

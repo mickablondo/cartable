@@ -102,8 +102,8 @@ Chaque **sous-package direct** du package racine est un module. Modules prévus 
 (Noms de modules : voir vocabulaire proposé en section 4.)
 
 **Règles :**
-1. Seul le **package racine d'un module** est son API publique. Tout le reste est interne (sous-package `internal` par convention).
-2. Un module ne dépend **jamais** des classes internes ni des tables d'un autre module. Il passe par son API publique ou par des événements.
+1. Le package racine d'un module ne contient que `package-info.java`. Le contrat public est organisé dans des sous-packages (`api`, `model`, `event`, `exception`) explicitement exposés par une même `@NamedInterface("api")`. Les implémentations restent sous `internal` et tout sous-package non exposé est interne.
+2. Un module ne dépend **jamais** des classes internes ni des tables d'un autre module. Il passe par l'interface nommée `api` ou par des événements publics de cette interface.
 3. **Pas de dépendance cyclique** entre modules.
 4. Communication entre modules : appels à l'API publique pour les lectures ; **événements** (`@ApplicationModuleListener`) pour les réactions asynchrones.
 5. `web` ne contient **aucune logique métier** : il appelle les API publiques des modules et affiche le résultat.

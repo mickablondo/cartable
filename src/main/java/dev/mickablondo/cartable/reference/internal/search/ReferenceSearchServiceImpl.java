@@ -3,9 +3,9 @@ package dev.mickablondo.cartable.reference.internal.search;
 import java.time.LocalDate;
 import java.util.List;
 
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.reference.ReferencePassage;
-import dev.mickablondo.cartable.reference.ReferenceSearchService;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.reference.model.ReferencePassage;
+import dev.mickablondo.cartable.reference.api.ReferenceSearchService;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;

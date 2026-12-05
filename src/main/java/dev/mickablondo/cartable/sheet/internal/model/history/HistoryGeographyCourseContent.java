@@ -2,11 +2,13 @@ package dev.mickablondo.cartable.sheet.internal.model.history;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
-import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
-import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyCharacter;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyEvent;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyLandmark;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu d'histoire-géographie étayé par des passages.

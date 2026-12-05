@@ -16,11 +16,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import dev.mickablondo.cartable.reference.ReferenceImportException;
-import dev.mickablondo.cartable.reference.ReferenceIndexed;
-import dev.mickablondo.cartable.reference.ReferenceUpdateIssue;
-import dev.mickablondo.cartable.reference.ReferenceUpdateReport;
-import dev.mickablondo.cartable.reference.ReferenceUpdateService;
+import dev.mickablondo.cartable.reference.exception.ReferenceImportException;
+import dev.mickablondo.cartable.reference.event.ReferenceIndexed;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateIssue;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateReport;
+import dev.mickablondo.cartable.reference.api.ReferenceUpdateService;
 import dev.mickablondo.cartable.reference.internal.indexing.ReferenceTextSplitter;
 import dev.mickablondo.cartable.reference.internal.importing.ReferenceManifestProperties;
 import dev.mickablondo.cartable.reference.internal.importing.ReferenceManifestProperties.ReferenceManifestEntry;

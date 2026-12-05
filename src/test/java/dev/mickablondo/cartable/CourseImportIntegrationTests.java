@@ -1,6 +1,9 @@
 package dev.mickablondo.cartable;
 
-import dev.mickablondo.cartable.course.*;
+import dev.mickablondo.cartable.course.api.*;
+import dev.mickablondo.cartable.course.event.*;
+import dev.mickablondo.cartable.course.exception.*;
+import dev.mickablondo.cartable.course.model.*;
 import dev.mickablondo.cartable.course.internal.event.CourseTextValidated;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,20 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import dev.mickablondo.cartable.course.api.CourseImportService;
+import dev.mickablondo.cartable.course.api.CourseQueryService;
+import dev.mickablondo.cartable.course.api.CourseReviewService;
+import dev.mickablondo.cartable.course.api.CourseSearchService;
+import dev.mickablondo.cartable.course.event.CourseImported;
+import dev.mickablondo.cartable.course.event.CourseIndexed;
+import dev.mickablondo.cartable.course.exception.CourseImportException;
+import dev.mickablondo.cartable.course.model.CourseImportResult;
+import dev.mickablondo.cartable.course.model.CoursePageImage;
+import dev.mickablondo.cartable.course.model.CoursePageReview;
+import dev.mickablondo.cartable.course.model.CoursePassage;
+import dev.mickablondo.cartable.course.model.CourseStatus;
+import dev.mickablondo.cartable.course.model.CourseSummary;
+import dev.mickablondo.cartable.course.model.Subject;
 
 @Import({ TestcontainersConfiguration.class, CourseImportIntegrationTests.FakeEmbeddingConfiguration.class })
 @RecordApplicationEvents

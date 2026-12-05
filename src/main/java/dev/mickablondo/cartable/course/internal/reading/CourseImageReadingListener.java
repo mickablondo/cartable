@@ -14,7 +14,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 
 import dev.mickablondo.cartable.course.internal.event.CourseImageReadingRequested;
-import dev.mickablondo.cartable.course.CourseStatus;
+import dev.mickablondo.cartable.course.model.CourseStatus;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.pdmodel.PDDocument;

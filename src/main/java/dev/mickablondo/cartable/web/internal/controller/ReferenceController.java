@@ -1,6 +1,6 @@
 package dev.mickablondo.cartable.web.internal.controller;
 
-import dev.mickablondo.cartable.reference.ReferenceUpdateService;
+import dev.mickablondo.cartable.reference.api.ReferenceUpdateService;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;

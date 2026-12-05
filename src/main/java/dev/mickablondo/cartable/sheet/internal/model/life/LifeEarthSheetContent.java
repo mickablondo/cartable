@@ -2,10 +2,12 @@ package dev.mickablondo.cartable.sheet.internal.model.life;
 
 import java.util.List;
 
-import dev.mickablondo.cartable.sheet.LifeEarthProcess;
-import dev.mickablondo.cartable.sheet.LifeEarthStructure;
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthStructure;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
 
 /**
  * Contenu spécialisé de SVT conservé dans variant_data.

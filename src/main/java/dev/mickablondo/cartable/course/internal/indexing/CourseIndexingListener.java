@@ -1,10 +1,10 @@
 package dev.mickablondo.cartable.course.internal.indexing;
 
-import dev.mickablondo.cartable.course.CourseImported;
-import dev.mickablondo.cartable.course.CourseIndexed;
-import dev.mickablondo.cartable.course.CourseStatus;
+import dev.mickablondo.cartable.course.event.CourseImported;
+import dev.mickablondo.cartable.course.event.CourseIndexed;
+import dev.mickablondo.cartable.course.model.CourseStatus;
 import dev.mickablondo.cartable.course.internal.event.CourseTextValidated;
-import dev.mickablondo.cartable.course.Subject;
+import dev.mickablondo.cartable.course.model.Subject;
 import java.util.UUID;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;

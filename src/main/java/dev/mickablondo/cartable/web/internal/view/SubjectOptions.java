@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import dev.mickablondo.cartable.course.Subject;
+import dev.mickablondo.cartable.course.model.Subject;
 
 public final class SubjectOptions {
 

@@ -1,7 +1,7 @@
 package dev.mickablondo.cartable.reference.internal.importing;
 
-import dev.mickablondo.cartable.reference.ReferenceUpdateReport;
-import dev.mickablondo.cartable.reference.ReferenceUpdateService;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateReport;
+import dev.mickablondo.cartable.reference.api.ReferenceUpdateService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

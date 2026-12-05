@@ -9,50 +9,50 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import dev.mickablondo.cartable.course.CoursePassage;
-import dev.mickablondo.cartable.course.CourseSearchService;
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.reference.ReferencePassage;
-import dev.mickablondo.cartable.reference.ReferenceSearchService;
-import dev.mickablondo.cartable.sheet.GenericSheet;
-import dev.mickablondo.cartable.sheet.FrenchExample;
-import dev.mickablondo.cartable.sheet.FrenchGrammarSheet;
-import dev.mickablondo.cartable.sheet.FrenchMethodSheet;
-import dev.mickablondo.cartable.sheet.FrenchMethodStep;
-import dev.mickablondo.cartable.sheet.FrenchWorkCharacter;
-import dev.mickablondo.cartable.sheet.FrenchWorkQuote;
-import dev.mickablondo.cartable.sheet.FrenchWorkSheet;
-import dev.mickablondo.cartable.sheet.LifeEarthProcess;
-import dev.mickablondo.cartable.sheet.LifeEarthSciencesSheet;
-import dev.mickablondo.cartable.sheet.LifeEarthStructure;
-import dev.mickablondo.cartable.sheet.HistoryGeographyCharacter;
-import dev.mickablondo.cartable.sheet.HistoryGeographyEvent;
-import dev.mickablondo.cartable.sheet.HistoryGeographyLandmark;
-import dev.mickablondo.cartable.sheet.HistoryGeographySheet;
-import dev.mickablondo.cartable.sheet.MathCommonError;
-import dev.mickablondo.cartable.sheet.MathExample;
-import dev.mickablondo.cartable.sheet.MathFormula;
-import dev.mickablondo.cartable.sheet.MathMethod;
-import dev.mickablondo.cartable.sheet.MathProperty;
-import dev.mickablondo.cartable.sheet.MathSheet;
-import dev.mickablondo.cartable.sheet.MathTheorem;
-import dev.mickablondo.cartable.sheet.NoCoursePassagesFoundException;
-import dev.mickablondo.cartable.sheet.PhysicsChemistryFormula;
-import dev.mickablondo.cartable.sheet.PhysicsChemistryQuantity;
-import dev.mickablondo.cartable.sheet.PhysicsChemistrySheet;
-import dev.mickablondo.cartable.sheet.Sheet;
+import dev.mickablondo.cartable.course.model.CoursePassage;
+import dev.mickablondo.cartable.course.api.CourseSearchService;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.reference.model.ReferencePassage;
+import dev.mickablondo.cartable.reference.api.ReferenceSearchService;
+import dev.mickablondo.cartable.sheet.model.GenericSheet;
+import dev.mickablondo.cartable.sheet.model.french.FrenchExample;
+import dev.mickablondo.cartable.sheet.model.FrenchGrammarSheet;
+import dev.mickablondo.cartable.sheet.model.FrenchMethodSheet;
+import dev.mickablondo.cartable.sheet.model.french.FrenchMethodStep;
+import dev.mickablondo.cartable.sheet.model.french.FrenchWorkCharacter;
+import dev.mickablondo.cartable.sheet.model.french.FrenchWorkQuote;
+import dev.mickablondo.cartable.sheet.model.FrenchWorkSheet;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.model.LifeEarthSciencesSheet;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthStructure;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyCharacter;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyEvent;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyLandmark;
+import dev.mickablondo.cartable.sheet.model.HistoryGeographySheet;
+import dev.mickablondo.cartable.sheet.model.math.MathCommonError;
+import dev.mickablondo.cartable.sheet.model.math.MathExample;
+import dev.mickablondo.cartable.sheet.model.math.MathFormula;
+import dev.mickablondo.cartable.sheet.model.math.MathMethod;
+import dev.mickablondo.cartable.sheet.model.math.MathProperty;
+import dev.mickablondo.cartable.sheet.model.MathSheet;
+import dev.mickablondo.cartable.sheet.model.math.MathTheorem;
+import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
+import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
+import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
-import dev.mickablondo.cartable.sheet.SheetDefinition;
-import dev.mickablondo.cartable.sheet.SheetGenerationService;
-import dev.mickablondo.cartable.sheet.SheetGeneralKnowledge;
-import dev.mickablondo.cartable.sheet.SheetGenerated;
-import dev.mickablondo.cartable.sheet.SheetKnowledgeOrigin;
-import dev.mickablondo.cartable.sheet.SheetSource;
-import dev.mickablondo.cartable.sheet.SheetStatement;
-import dev.mickablondo.cartable.sheet.SheetTypeOption;
-import dev.mickablondo.cartable.sheet.TechnologyComponent;
-import dev.mickablondo.cartable.sheet.TechnologyFunction;
-import dev.mickablondo.cartable.sheet.TechnologySheet;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
+import dev.mickablondo.cartable.sheet.event.SheetGenerated;
+import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
+import dev.mickablondo.cartable.sheet.model.SheetSource;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
+import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.sheet.internal.generation.configuration.SheetVariantDefinition;
 import dev.mickablondo.cartable.sheet.internal.generation.configuration.SheetVariantRegistry;
 import dev.mickablondo.cartable.sheet.internal.model.generic.GenericSheetContent;
@@ -84,6 +84,7 @@ import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetC
 import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -92,6 +93,13 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
+import dev.mickablondo.cartable.sheet.model.SheetDefinition;
+import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
+import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
+import dev.mickablondo.cartable.sheet.model.SheetSource;
+import dev.mickablondo.cartable.sheet.model.SheetStatement;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 
 @Service
 class SheetGenerationServiceImpl implements SheetGenerationService {
@@ -223,7 +231,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			generalKnowledge,
 			requiredList(draft.limitations(), "Les limites sont absentes."),
 			citedSources,
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			generatedAt);
 
 		save(sheet, variantContent);
@@ -272,7 +280,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
 			variant.sheetType(), variant.schemaVersion(), List.of(), rule, examples, exceptions, pitfalls,
 			generalKnowledge, requiredList(draft.limitations(), "Les limites sont absentes."),
-			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY, Instant.now());
+			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
 		FrenchGrammarSheetContent variantContent =
 			new FrenchGrammarSheetContent(sheet.rule(), sheet.examples(), sheet.exceptions(), sheet.pitfalls());
 		save(sheet, variantContent);
@@ -334,7 +342,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
 			variant.sheetType(), variant.schemaVersion(), List.of(), summary, characters, themes, techniques,
 			quotes, generalKnowledge, requiredList(draft.limitations(), "Les limites sont absentes."),
-			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY, Instant.now());
+			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
 		FrenchWorkSheetContent variantContent = new FrenchWorkSheetContent(
 			sheet.summary(), sheet.characters(), sheet.themes(), sheet.writingTechniques(), sheet.quotes());
 		save(sheet, variantContent);
@@ -380,7 +388,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
 			variant.sheetType(), variant.schemaVersion(), List.of(), steps, tips, generalKnowledge,
 			requiredList(draft.limitations(), "Les limites sont absentes."), List.copyOf(citedSources.values()),
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY, Instant.now());
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
 		FrenchMethodSheetContent variantContent = new FrenchMethodSheetContent(sheet.steps(), sheet.tips());
 		save(sheet, variantContent);
 		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
@@ -525,7 +533,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			generalKnowledge,
 			requiredList(draft.limitations(), "Les limites sont absentes."),
 			citedSources,
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			generatedAt);
 		HistoryGeographySheetContent variantContent = new HistoryGeographySheetContent(
 			sheet.chronology(),
@@ -627,7 +635,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			generalKnowledge,
 			limitations,
 			validated.sources(),
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			Instant.now());
 		MathSheetContent variantContent = new MathSheetContent(
 			sheet.definitions(),
@@ -750,7 +758,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			validateMathGeneralKnowledge(draft.generalKnowledge()),
 			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
 			validated.sources(),
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			Instant.now());
 		PhysicsChemistrySheetContent variantContent = new PhysicsChemistrySheetContent(
 			sheet.definitions(), sheet.laws(), sheet.formulasAndEquations());
@@ -841,7 +849,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			validateMathGeneralKnowledge(draft.generalKnowledge()),
 			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
 			List.copyOf(citedSources.values()),
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			Instant.now());
 		LifeEarthSheetContent variantContent = new LifeEarthSheetContent(
 			sheet.definitions(), sheet.structures(), sheet.processes(), sheet.observations(), sheet.conclusions());
@@ -912,7 +920,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			validateMathGeneralKnowledge(draft.generalKnowledge()),
 			scienceLimitations(draft.limitations(), sourcePassages, sourceCatalog),
 			List.copyOf(citedSources.values()),
-			dev.mickablondo.cartable.sheet.SheetStatus.TO_VERIFY,
+			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
 			Instant.now());
 		TechnologySheetContent variantContent = new TechnologySheetContent(
 			sheet.definitions(), sheet.purpose(), sheet.functions(), sheet.components(), sheet.operatingPrinciple());

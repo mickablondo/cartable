@@ -13,12 +13,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
-import dev.mickablondo.cartable.course.Subject;
-import dev.mickablondo.cartable.reference.ReferenceIndexed;
-import dev.mickablondo.cartable.reference.ReferencePassage;
-import dev.mickablondo.cartable.reference.ReferenceSearchService;
-import dev.mickablondo.cartable.reference.ReferenceUpdateReport;
-import dev.mickablondo.cartable.reference.ReferenceUpdateService;
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.reference.event.ReferenceIndexed;
+import dev.mickablondo.cartable.reference.model.ReferencePassage;
+import dev.mickablondo.cartable.reference.api.ReferenceSearchService;
+import dev.mickablondo.cartable.reference.model.ReferenceUpdateReport;
+import dev.mickablondo.cartable.reference.api.ReferenceUpdateService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
