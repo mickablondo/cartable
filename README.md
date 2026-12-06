@@ -30,9 +30,10 @@ Les modules imaginés pour le moment sont :
 - revision : questions au hasard (sous forme de quiz par exemple) depuis les différentes fiches créées ;
 
 ### Organisation du code Java
-- Le package racine de chaque module contient son API publique ; les contrôleurs ne font pas partie de l'API métier et résident dans `web.internal.controller`.
+- Le package racine de chaque module contient uniquement `package-info.java`. Les contrats et modèles publics sont regroupés sous `api`, `model`, `event` et `exception`, exposés par des interfaces nommées Modulith ; les contrôleurs résident dans `web.internal.controller`.
 - Les implémentations sont regroupées sous `internal` par responsabilité : `course` sépare `importing`, `indexing`, `reading`, `review`, `search` et `event` ; `reference` sépare `importing`, `indexing` et `search`.
-- `sheet` garde dans son package racine les fiches et objets nécessaires à son API publique. Ses implémentations résident dans `internal.generation`, `query`, `export` et `verification`; les modèles internes de génération sont rangés par type de fiche dans `internal.model`.
+- `sheet` regroupe `Sheet` et ses variantes dans `sheet.model` (même package requis par le type scellé) ; ses éléments métier sont dans `sheet.model` et `sheet.model.<matière>`. Ses implémentations résident dans `internal.generation`, `query`, `export` et `verification`.
+- `revision` contient le modèle scellé des questions et son stockage, sans accès direct aux tables de `sheet`.
 - Les options de présentation du module web sont isolées dans `web.internal.view`.
 
 ## Fonctionnel
@@ -163,3 +164,11 @@ docker compose exec ollama ollama pull bge-m3
 - Les formules et unités de sciences physiques doivent être recopiées depuis un passage de cours cité ; un marqueur `[formule à vérifier]` est conservé. Aucun champ d'exemple n'est généré pour ces variantes.
 - Les schémas ne sont pas interprétés. Une référence détectée dans le texte extrait est ajoutée aux limitations et le prompt demande aussi de signaler toute dépendance à un schéma.
 - Le contenu reste dans `variant_data` sans nouvelle migration. La fiche web et l'export Markdown affichent les sections et citations ; les tests utilisent des réponses fixes du faux `ChatClient`, sans appel à un modèle réel.
+
+### v4
+#### v4.1 — Modèle des questions
+- Le module `revision` définit trois variantes scellées : QCM, vrai/faux et réponse courte. Les QCM ont trois ou quatre propositions distinctes et exactement une réponse correcte.
+- Les champs communs sont en colonnes PostgreSQL ; le contenu propre à chaque variante est stocké en JSONB avec une version de schéma. Les versions ou types inconnus sont signalés et ignorés à la lecture plutôt que de faire échouer toute la requête.
+- Le module `sheet` expose une lecture des éléments issus du cours d'une fiche `VERIFIED`, identifiés par une référence stable comme `keyConcepts/0` ou `variant.definitions/1`. La lecture exclut le complément de connaissances générales.
+- Une fiche invalidée déclenche un événement Modulith qui désactive durablement ses questions. Les questions ne sont proposées qu'après une vérification à la lecture que la fiche est toujours validée et que la référence citée existe.
+- Les tests du modèle et du stockage utilisent des données fixes ; aucun modèle d'IA réel n'est appelé.
