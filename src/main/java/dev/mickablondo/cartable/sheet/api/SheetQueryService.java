@@ -2,7 +2,9 @@ package dev.mickablondo.cartable.sheet.api;
 
 import java.util.Optional;
 import java.util.UUID;
+
 import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.model.VerifiedSheetCourseContent;
 
 /**
  * Consulte les fiches enregistrées.
@@ -15,5 +17,12 @@ public interface SheetQueryService {
 	 * @return la fiche si elle existe
 	 */
 	Optional<Sheet> findById(UUID sheetId);
+
+	/**
+	 * Retourne uniquement les éléments justifiés par le cours d'une fiche actuellement validée.
+	 * @param sheetId identifiant de la fiche
+	 * @return contenu du cours si la fiche existe, est prise en charge et est VERIFIED
+	 */
+	Optional<VerifiedSheetCourseContent> findVerifiedCourseContent(UUID sheetId);
 
 }

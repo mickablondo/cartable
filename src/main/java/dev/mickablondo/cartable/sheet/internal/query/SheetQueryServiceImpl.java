@@ -25,6 +25,7 @@ import dev.mickablondo.cartable.sheet.model.SheetStatement;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
 import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.sheet.model.UnavailableSheet;
+import dev.mickablondo.cartable.sheet.model.VerifiedSheetCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.generic.GenericSheetContent;
 import dev.mickablondo.cartable.sheet.internal.model.french.FrenchGrammarSheetContent;
 import dev.mickablondo.cartable.sheet.internal.model.french.FrenchMethodSheetContent;
@@ -110,6 +111,16 @@ class SheetQueryServiceImpl implements SheetQueryService {
 			this::toSheet,
 			sheetId);
 		return sheets.stream().findFirst();
+	}
+
+	@Override
+	public Optional<VerifiedSheetCourseContent> findVerifiedCourseContent(UUID sheetId) {
+		if (sheetId == null) {
+			throw new IllegalArgumentException("L'identifiant de la fiche est obligatoire.");
+		}
+		return findById(sheetId)
+			.filter(sheet -> sheet.status() == SheetStatus.VERIFIED && !(sheet instanceof UnavailableSheet))
+			.map(SheetCourseContentExtractor::extract);
 	}
 
 	private Sheet toSheet(ResultSet resultSet, int rowNumber) throws SQLException {
