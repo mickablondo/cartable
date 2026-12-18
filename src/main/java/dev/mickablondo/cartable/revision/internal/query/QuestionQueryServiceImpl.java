@@ -1,11 +1,13 @@
 package dev.mickablondo.cartable.revision.internal.query;
 
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import dev.mickablondo.cartable.revision.api.QuestionQueryService;
+import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.internal.persistence.QuestionRepository;
 import dev.mickablondo.cartable.revision.model.Question;
 import dev.mickablondo.cartable.revision.model.QuestionReadResult;
@@ -40,6 +42,25 @@ class QuestionQueryServiceImpl implements QuestionQueryService {
 			.filter(question -> question.sourceSheetId().equals(sheet.sheetId()))
 			.filter(question -> question.subject() == sheet.subject() && question.theme().equals(sheet.theme()))
 			.filter(question -> references.contains(question.sourceReference()))
+			.toList();
+	}
+
+	@Override
+	public List<Question> findAvailableForSubject(Subject subject, String theme) {
+		if (subject == null) {
+			throw new IllegalArgumentException("La matière est obligatoire.");
+		}
+		List<Question> candidates = questions.findBySubject(subject, theme).stream()
+			.map(QuestionReadResult::question)
+			.filter(question -> question != null)
+			.toList();
+		Set<UUID> sheetIds = candidates.stream()
+			.map(Question::sourceSheetId)
+			.collect(Collectors.toCollection(LinkedHashSet::new));
+		return sheetIds.stream()
+			.flatMap(sheetId -> findAvailableForSheet(sheetId).stream())
+			.filter(question -> question.subject() == subject)
+			.filter(question -> theme == null || question.theme().equals(theme))
 			.toList();
 	}
 

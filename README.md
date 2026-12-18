@@ -176,3 +176,10 @@ docker compose exec ollama ollama pull bge-m3
 ### v4.2 - Génération des questions
 - La génération est déclenchée depuis une fiche `VERIFIED`, une seule fiche à la fois. Elle utilise une sortie structurée Spring AI et un prompt français ; les réponses sont vérifiées contre l'élément du cours cité. Une génération déjà effectuée ne crée pas de doublons.
 - Les questions non conformes sont refusées avec leur raison. En mathématiques et en sciences, les calculs et les chiffres absents du cours sont rejetés.
+
+#### v4.3 — Séances de révision
+- L'utilisateur démarre à la demande une séance par matière, avec un thème facultatif et un nombre de questions configurable (10 par défaut). Le tirage se limite aux questions `ACTIVE` liées à des fiches `VERIFIED`.
+- Si le stock est inférieur au nombre demandé, la séance utilise uniquement les questions disponibles et l'indique ; aucun contenu extérieur n'est ajouté. Sans question disponible, la séance n'est pas créée.
+- Les réponses et l'ordre des questions sont persistés par Flyway dans le module `revision`. Une séance en cours peut être reprise après redémarrage.
+- Les QCM et les vrai/faux sont corrigés automatiquement depuis la question enregistrée. Pour une réponse courte, l'élève voit la réponse attendue et s'autoévalue. La séance affiche le score final, les questions ratées et les liens vers leurs fiches.
+- Les tests unitaires couvrent la sélection, la validation des réponses et l'autoévaluation sans appel à un modèle d'IA.
