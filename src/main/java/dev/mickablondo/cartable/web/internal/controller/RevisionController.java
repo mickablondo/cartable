@@ -3,6 +3,7 @@ package dev.mickablondo.cartable.web.internal.controller;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.revision.api.InsufficientQuestionsException;
 import dev.mickablondo.cartable.revision.api.RevisionSessionException;
 import dev.mickablondo.cartable.revision.api.RevisionSessionService;
 import dev.mickablondo.cartable.revision.model.RevisionSession;
@@ -36,9 +37,21 @@ class RevisionController {
 	}
 
 	@GetMapping("/revision")
-	String newSession(Model model) {
+	String newSession(
+			@RequestParam(value = "subject", required = false) String subject,
+			@RequestParam(value = "theme", required = false) String theme,
+			@RequestParam(value = "questionCount", required = false) Integer questionCount,
+			@RequestParam(value = "sourceSheetId", required = false) UUID sourceSheetId,
+			Model model) {
 		model.addAttribute("subjects", SubjectOptions.all());
 		model.addAttribute("defaultQuestionCount", defaultQuestionCount);
+		model.addAttribute("selectedSubject", parseSubject(subject));
+		model.addAttribute("selectedTheme", theme == null ? "" : theme);
+		model.addAttribute("selectedQuestionCount", questionCount == null ? defaultQuestionCount : questionCount);
+		model.addAttribute("sourceSheetId", sourceSheetId);
+		if (!model.containsAttribute("noQuestionsAvailable")) {
+			model.addAttribute("noQuestionsAvailable", false);
+		}
 		model.addAttribute("inProgressSessions", sessions.findInProgressSessions().stream()
 			.map(RevisionSessionResumeView::new)
 			.toList());
@@ -50,6 +63,7 @@ class RevisionController {
 			@RequestParam(value = "subject", required = false) String subjectValue,
 			@RequestParam(value = "theme", required = false) String theme,
 			@RequestParam(value = "questionCount", required = false) Integer questionCount,
+			@RequestParam(value = "sourceSheetId", required = false) UUID sourceSheetId,
 			RedirectAttributes redirectAttributes) {
 		Subject subject = parseSubject(subjectValue);
 		if (subject == null) {
@@ -60,14 +74,42 @@ class RevisionController {
 			RevisionSession session = sessions.startSession(subject, theme, questionCount);
 			return "redirect:/revision/sessions/" + session.id();
 		}
+		catch (InsufficientQuestionsException exception) {
+			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
+			redirectAttributes.addFlashAttribute("noQuestionsAvailable", exception.availableQuestionCount() == 0);
+			redirectAttributes.addAttribute("subject", subject.name());
+			if (theme != null && !theme.isBlank()) {
+				redirectAttributes.addAttribute("theme", theme.strip());
+			}
+			if (questionCount != null) {
+				redirectAttributes.addAttribute("questionCount", questionCount);
+			}
+			if (sourceSheetId != null) {
+				redirectAttributes.addAttribute("sourceSheetId", sourceSheetId);
+			}
+			return "redirect:/revision";
+		}
 		catch (RevisionSessionException exception) {
 			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
+			redirectAttributes.addAttribute("subject", subject.name());
+			if (theme != null && !theme.isBlank()) {
+				redirectAttributes.addAttribute("theme", theme.strip());
+			}
+			if (questionCount != null) {
+				redirectAttributes.addAttribute("questionCount", questionCount);
+			}
+			if (sourceSheetId != null) {
+				redirectAttributes.addAttribute("sourceSheetId", sourceSheetId);
+			}
 			return "redirect:/revision";
 		}
 	}
 
 	@GetMapping("/revision/sessions/{sessionId}")
-	String showSession(@PathVariable UUID sessionId, Model model) {
+	String showSession(
+			@PathVariable UUID sessionId,
+			@RequestParam(value = "question", required = false) Integer requestedPosition,
+			Model model) {
 		RevisionSession session = findSession(sessionId);
 		RevisionSessionQuestion currentQuestion = session.status() == RevisionSessionStatus.IN_PROGRESS
 			? session.questions().stream()
@@ -75,25 +117,43 @@ class RevisionController {
 				.findFirst()
 				.orElse(null)
 			: null;
-		model.addAttribute("revisionSession", session);
-		model.addAttribute("subjectLabel", SubjectOptions.label(session.subject()));
-		model.addAttribute("currentQuestion",
-			currentQuestion == null ? null : new RevisionSessionQuestionView(currentQuestion));
-		RevisionSessionQuestion lastAnsweredQuestion = session.status() == RevisionSessionStatus.IN_PROGRESS
+		boolean showQuestion = currentQuestion != null
+			&& (currentQuestion.awaitsSelfAssessment()
+				|| currentQuestion.position() == 1
+				|| currentQuestion.position() == (requestedPosition == null ? -1 : requestedPosition));
+		RevisionSessionQuestion correctionQuestion = currentQuestion != null && !showQuestion
 			? session.questions().stream()
-				.filter(question -> question.answer() != null && !question.awaitsSelfAssessment())
-				.reduce((first, second) -> second)
+				.filter(question -> question.position() == currentQuestion.position() - 1)
+				.findFirst()
 				.orElse(null)
 			: null;
-		model.addAttribute("lastAnsweredQuestion",
-			lastAnsweredQuestion == null ? null : new RevisionSessionQuestionView(lastAnsweredQuestion));
+		model.addAttribute("revisionSession", session);
+		model.addAttribute("subjectLabel", SubjectOptions.label(session.subject()));
+		model.addAttribute("currentQuestion", currentQuestion == null || !showQuestion
+			? null : new RevisionSessionQuestionView(currentQuestion));
+		model.addAttribute("correctionQuestion", correctionQuestion == null
+			? null : new RevisionSessionQuestionView(correctionQuestion));
+		model.addAttribute("nextQuestionPosition", currentQuestion == null ? null : currentQuestion.position());
 		model.addAttribute("missedQuestions",
 			session.missedQuestions().stream().map(RevisionSessionQuestionView::new).toList());
 		model.addAttribute("shorterThanRequested", session.questions().size() < session.requestedQuestionCount());
 		model.addAttribute("availabilityMessage", "Nombre demandé : " + session.requestedQuestionCount()
-			+ ". Questions disponibles : " + session.availableQuestionCount()
-			+ ". Questions dans la séance : " + session.questions().size() + ".");
+			+ ". " + session.availableQuestionCount()
+			+ (session.availableQuestionCount() == 1 ? " question disponible. " : " questions disponibles. ")
+			+ "La séance en contient " + session.questions().size() + ".");
 		return "revision-session";
+	}
+
+	@PostMapping("/revision/sessions/{sessionId}/repeat-missed")
+	String repeatMissedQuestions(@PathVariable UUID sessionId, RedirectAttributes redirectAttributes) {
+		try {
+			RevisionSession repeated = sessions.repeatMissedQuestions(sessionId);
+			return "redirect:/revision/sessions/" + repeated.id();
+		}
+		catch (RevisionSessionException exception) {
+			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
+			return "redirect:/revision/sessions/" + sessionId;
+		}
 	}
 
 	@PostMapping("/revision/sessions/{sessionId}/answers/{position}")

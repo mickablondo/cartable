@@ -2,7 +2,13 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${sheet.theme} + ' — Cartable'">Fiche — Cartable</title>
+    <style>
+        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 60rem; padding: 1rem; }
+        button { font: inherit; min-height: 2.75rem; padding: 0.45rem 0.9rem; }
+        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
+    </style>
 </head>
 <body>
 <main>
@@ -486,6 +492,14 @@
           th:action="@{/sheets/{id}/questions/generate(id=${sheet.id})}">
         <button type="submit">Générer des questions</button>
     </form>
+    <section th:if="${canGenerateQuestions}" aria-labelledby="revision-questions-title">
+        <h2 id="revision-questions-title">Questions de révision</h2>
+        <p th:text="${revisionQuestions.size() == 1 ? '1 question disponible dans les séances.'
+            : revisionQuestions.size() + ' questions disponibles dans les séances.'}"></p>
+        <a th:href="@{/revision(subject=${sheet.subject},theme=${sheet.theme},sourceSheetId=${sheet.id})}">
+            Démarrer la révision sur cette fiche
+        </a>
+    </section>
     <form method="get" th:action="@{/sheets/{id}/export(id=${sheet.id})}">
         <button type="submit">Exporter en Markdown</button>
     </form>

@@ -77,17 +77,7 @@ class RevisionSessionServiceImpl implements RevisionSessionService {
 		}
 		Collections.shuffle(available);
 		List<Question> selected = List.copyOf(available.subList(0, Math.min(requestedCount, available.size())));
-		UUID sessionId = UUID.randomUUID();
-		Instant createdAt = Instant.now();
-		List<StoredRevisionSessionQuestion> storedQuestions = new ArrayList<>();
-		for (int index = 0; index < selected.size(); index++) {
-			Question question = selected.get(index);
-			String explanation = explanationFor(question);
-			storedQuestions.add(new StoredRevisionSessionQuestion(
-				index + 1, question.id(), null, null, explanation));
-		}
-		sessions.create(sessionId, subject, selectedTheme, requestedCount, available.size(), createdAt, storedQuestions);
-		return findSession(sessionId);
+		return createSession(subject, selectedTheme, requestedCount, available.size(), selected);
 	}
 
 	@Override
@@ -126,6 +116,32 @@ class RevisionSessionServiceImpl implements RevisionSessionService {
 		return sessions.findInProgressSessionIds().stream()
 			.map(this::findSession)
 			.toList();
+	}
+
+	@Override
+	@Transactional
+	public RevisionSession repeatMissedQuestions(UUID sessionId) {
+		RevisionSession previous = findSession(sessionId);
+		if (previous.status() != RevisionSessionStatus.COMPLETED) {
+			throw new RevisionSessionException("Terminez la séance avant de refaire les questions ratées.");
+		}
+		List<UUID> missedQuestionIds = previous.missedQuestions().stream()
+			.map(item -> item.question().id())
+			.toList();
+		if (missedQuestionIds.isEmpty()) {
+			throw new RevisionSessionException("Cette séance ne contient aucune question ratée à refaire.");
+		}
+		Map<UUID, Question> availableById = findCurrentQuestions(previous.subject(), previous.theme()).stream()
+			.collect(java.util.stream.Collectors.toMap(Question::id, question -> question));
+		List<Question> missedQuestions = missedQuestionIds.stream()
+			.map(availableById::get)
+			.toList();
+		if (missedQuestions.stream().anyMatch(java.util.Objects::isNull)) {
+			throw new RevisionSessionException(
+				"Certaines questions ratées ne sont plus disponibles sur une fiche vérifiée.");
+		}
+		return createSession(
+			previous.subject(), previous.theme(), missedQuestions.size(), availableById.size(), missedQuestions);
 	}
 
 	@Override
@@ -176,6 +192,21 @@ class RevisionSessionServiceImpl implements RevisionSessionService {
 						element -> element.reference().equals(question.sourceReference())))
 				.isPresent())
 			.toList();
+	}
+
+	private RevisionSession createSession(
+			Subject subject, String theme, int requestedCount, int availableCount, List<Question> selected) {
+		UUID sessionId = UUID.randomUUID();
+		Instant createdAt = Instant.now();
+		List<StoredRevisionSessionQuestion> storedQuestions = new ArrayList<>();
+		for (int index = 0; index < selected.size(); index++) {
+			Question question = selected.get(index);
+			String explanation = explanationFor(question);
+			storedQuestions.add(new StoredRevisionSessionQuestion(
+				index + 1, question.id(), null, null, explanation));
+		}
+		sessions.create(sessionId, subject, theme, requestedCount, availableCount, createdAt, storedQuestions);
+		return findSession(sessionId);
 	}
 
 	private String explanationFor(Question question) {

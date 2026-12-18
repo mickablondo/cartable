@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicReference;
 
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.api.InsufficientQuestionsException;
@@ -199,6 +200,45 @@ class RevisionSessionServiceImplTests {
 		assertThrows(
 			RevisionSessionException.class,
 			() -> service.submitAnswer(SESSION_ID, 1, "Une option inventée"));
+	}
+
+	@Test
+	void repeatsOnlyMissedQuestionsFromTheCompletedSession() {
+		MultipleChoiceQuestion question = multipleChoice("Fractions");
+		var completed = new StoredRevisionSession(
+			SESSION_ID, Subject.MATHEMATICS, "Fractions", 1, 1,
+			RevisionSessionStatus.COMPLETED, 0,
+			Instant.parse("2026-12-06T12:00:00Z"), Instant.parse("2026-12-06T12:01:00Z"),
+			List.of(new StoredRevisionSessionQuestion(
+				1, QUESTION_ID, "B", false, "Explication issue du cours.")));
+		AtomicReference<UUID> newSessionId = new AtomicReference<>();
+		when(sessionRepository.findById(any(UUID.class))).thenAnswer(invocation -> {
+			UUID requestedId = invocation.getArgument(0);
+			if (requestedId.equals(SESSION_ID)) {
+				return Optional.of(completed);
+			}
+			return Optional.of(storedSession(requestedId, question, null, null, 1, 1));
+		});
+		when(questionRepository.findByIds(List.of(QUESTION_ID)))
+			.thenReturn(List.of(QuestionReadResult.available(question)));
+		when(questionQueryService.findAvailableForSubject(Subject.MATHEMATICS, "Fractions"))
+			.thenReturn(List.of(question));
+		when(sheetQueryService.findVerifiedCourseContent(SHEET_ID))
+			.thenReturn(Optional.of(verifiedContent("Fractions")));
+		doAnswer(invocation -> {
+			newSessionId.set(invocation.getArgument(0));
+			return null;
+		}).when(sessionRepository).create(
+			any(UUID.class), eq(Subject.MATHEMATICS), eq("Fractions"), eq(1), eq(1), any(Instant.class), anyList());
+
+		var repeated = service.repeatMissedQuestions(SESSION_ID);
+
+		assertNotNull(newSessionId.get());
+		assertEquals(newSessionId.get(), repeated.id());
+		assertEquals(1, repeated.questions().size());
+		assertEquals(QUESTION_ID, repeated.questions().getFirst().question().id());
+		verify(sessionRepository).create(
+			any(UUID.class), eq(Subject.MATHEMATICS), eq("Fractions"), eq(1), eq(1), any(Instant.class), anyList());
 	}
 
 	private static MultipleChoiceQuestion multipleChoice(String theme) {
