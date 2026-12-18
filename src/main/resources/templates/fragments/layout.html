@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="head(pageTitle)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title th:text="${pageTitle + ' — Cartable'}">Cartable</title>
+    <link rel="stylesheet" th:href="@{/vendor/pico/pico.min.css}">
+    <link rel="stylesheet" th:href="@{/css/cartable.css}">
+</th:block>
+<body>
+<header th:fragment="navigation" class="site-header">
+    <nav class="container" aria-label="Navigation principale">
+        <ul>
+            <li><a href="/" class="brand"><strong>Cartable</strong></a></li>
+        </ul>
+        <ul>
+            <li><a href="/">Accueil</a></li>
+            <li><a href="/sheets/new">Créer une fiche</a></li>
+            <li><a href="/revision">Réviser</a></li>
+        </ul>
+    </nav>
+</header>
+<footer th:fragment="footer" class="site-footer container">
+    <small>Cartable — fiches de révision pour le brevet</small>
+</footer>
+</body>
+</html>

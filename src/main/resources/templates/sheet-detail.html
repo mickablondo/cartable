@@ -1,35 +1,39 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${sheet.theme} + ' — Cartable'">Fiche — Cartable</title>
-    <style>
-        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 60rem; padding: 1rem; }
-        button { font: inherit; min-height: 2.75rem; padding: 0.45rem 0.9rem; }
-        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
-    </style>
+    <th:block th:replace="~{fragments/layout :: head(${sheet.theme})}"></th:block>
 </head>
-<body>
-<main>
+<body class="sheet-page">
+<a class="keyboard-skip-link screen-only" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <p><a href="/">Retour à l’accueil</a></p>
     <h1 th:text="${sheet.theme}"></h1>
     <p><strong>Matière :</strong> <span th:text="${subjectLabel}"></span></p>
     <p><strong>Type de fiche :</strong> <span th:text="${sheet.sheetType}"></span></p>
-    <p><strong>Statut :</strong> <span th:text="${needsVerification ? 'À vérifier' : 'Vérifiée'}"></span></p>
-    <p th:if="${sheet.degradationMessage}" th:text="${sheet.degradationMessage}" role="alert"></p>
-    <p th:if="${needsVerification}" role="alert">
-        Cette fiche n’a pas encore été vérifiée. Vérifiez son contenu avant de l’utiliser.
+    <p><strong>Statut :</strong>
+        <span th:if="${needsVerification}"
+              th:replace="~{fragments/components :: badge('À vérifier', 'warning')}"></span>
+        <span th:unless="${needsVerification}"
+              th:replace="~{fragments/components :: badge('Validée', 'success')}"></span>
     </p>
+    <div th:if="${sheet.degradationMessage}">
+        <p th:replace="~{fragments/components :: message(${sheet.degradationMessage}, 'error')}"></p>
+    </div>
+    <div th:if="${needsVerification}">
+        <p th:replace="~{fragments/components :: message(
+            'Cette fiche n’a pas encore été vérifiée. Vérifiez son contenu avant de l’utiliser.',
+            'warning')}"></p>
+    </div>
 
-    <section th:if="${hasCourseContent}">
+    <section th:if="${hasCourseContent}" class="sheet-section sheet-course-content">
         <h2>Contenu issu du cours et du référentiel — avec sources</h2>
         <div th:if="${!#lists.isEmpty(sheet.keyConcepts)}">
             <h3>Notions clés</h3>
             <ul>
             <li th:each="concept : ${sheet.keyConcepts}">
                 <span th:text="${concept.text}"></span>
-                <span th:each="sourceId : ${concept.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${concept.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -40,7 +44,7 @@
             <li th:each="definition : ${genericSheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -50,7 +54,7 @@
             <ul>
             <li th:each="landmark : ${genericSheet.landmarks}">
                 <span th:text="${landmark.text}"></span>
-                <span th:each="sourceId : ${landmark.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${landmark.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -61,7 +65,7 @@
             <li th:each="event : ${historyGeographySheet.chronology}">
                 <strong th:text="${event.date}"></strong> —
                 <span th:text="${event.event}"></span>
-                <span th:each="sourceId : ${event.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${event.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ol>
         </div>
@@ -72,7 +76,7 @@
             <li th:each="character : ${historyGeographySheet.characters}">
                 <strong th:text="${character.name}"></strong> —
                 <span th:text="${character.role}"></span>
-                <span th:each="sourceId : ${character.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${character.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -83,7 +87,7 @@
             <li th:each="definition : ${historyGeographySheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -93,7 +97,7 @@
             <ul>
             <li th:each="landmark : ${historyGeographySheet.spatialLandmarks}">
                 <span th:text="${landmark.place}"></span>
-                <span th:each="sourceId : ${landmark.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${landmark.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -104,7 +108,7 @@
             <li th:each="definition : ${mathSheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -115,7 +119,7 @@
             <li th:each="property : ${mathSheet.properties}">
                 <strong th:text="${property.name}"></strong> —
                 <span th:text="${property.statement}"></span>
-                <span th:each="sourceId : ${property.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${property.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -126,7 +130,7 @@
             <li th:each="theorem : ${mathSheet.theorems}">
                 <strong th:text="${theorem.name}"></strong> —
                 <span th:text="${theorem.statement}"></span>
-                <span th:each="sourceId : ${theorem.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${theorem.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -139,7 +143,7 @@
                 <code th:text="${formula.latex}"></code>
                 <strong th:if="${formula.requiresVerification}">[formule à vérifier]</strong>
                 <span th:text="${' — ' + formula.explanation}"></span>
-                <span th:each="sourceId : ${formula.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${formula.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -148,7 +152,7 @@
             <h3>Méthodes</h3>
             <div th:each="method : ${mathSheet.methods}">
                 <h4 th:text="${method.name}"></h4>
-                <span th:each="sourceId : ${method.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${method.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                 <ol>
                     <li th:each="step : ${method.steps}" th:text="${step}"></li>
                 </ol>
@@ -161,7 +165,7 @@
             <li th:each="commonError : ${mathSheet.commonErrors}">
                 <strong>Erreur :</strong> <span th:text="${commonError.error}"></span>
                 <strong>Correction :</strong> <span th:text="${commonError.correction}"></span>
-                <span th:each="sourceId : ${commonError.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${commonError.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -171,7 +175,7 @@
             <ul>
             <li th:each="example : ${mathSheet.examples}">
                 <span th:text="${example.text}"></span>
-                <span th:each="sourceId : ${example.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${example.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -182,7 +186,7 @@
             <li th:each="definition : ${physicsChemistrySheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -191,7 +195,7 @@
             <ul>
             <li th:each="law : ${physicsChemistrySheet.laws}">
                 <span th:text="${law.text}"></span>
-                <span th:each="sourceId : ${law.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${law.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -203,12 +207,12 @@
                 <code th:text="${formula.expression}"></code>
                 <strong th:if="${formula.requiresVerification}">[formule à vérifier]</strong>
                 <span th:text="${' — ' + formula.explanation}"></span>
-                <span th:each="sourceId : ${formula.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${formula.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                 <ul>
                     <li th:each="quantity : ${formula.quantities}">
                         <strong th:text="${quantity.symbol}"></strong>
                         <span th:text="${' (' + quantity.name + '), unité : ' + quantity.unit}"></span>
-                        <span th:each="sourceId : ${quantity.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${quantity.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </li>
@@ -221,7 +225,7 @@
             <li th:each="definition : ${lifeEarthSciencesSheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -231,7 +235,7 @@
             <li th:each="structure : ${lifeEarthSciencesSheet.structures}">
                 <strong th:text="${structure.name}"></strong> —
                 <span th:text="${structure.role}"></span>
-                <span th:each="sourceId : ${structure.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${structure.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -239,11 +243,11 @@
             <h3>Processus</h3>
             <div th:each="process : ${lifeEarthSciencesSheet.processes}">
                 <h4 th:text="${process.name}"></h4>
-                <span th:each="sourceId : ${process.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${process.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                 <ol>
                     <li th:each="step : ${process.steps}">
                         <span th:text="${step.text}"></span>
-                        <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${step.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ol>
             </div>
@@ -253,7 +257,7 @@
             <ul>
             <li th:each="observation : ${lifeEarthSciencesSheet.observations}">
                 <span th:text="${observation.text}"></span>
-                <span th:each="sourceId : ${observation.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${observation.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -262,7 +266,7 @@
             <ul>
             <li th:each="conclusion : ${lifeEarthSciencesSheet.conclusions}">
                 <span th:text="${conclusion.text}"></span>
-                <span th:each="sourceId : ${conclusion.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${conclusion.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -273,7 +277,7 @@
             <li th:each="definition : ${technologySheet.definitions}">
                 <strong th:text="${definition.term}"></strong> —
                 <span th:text="${definition.definition}"></span>
-                <span th:each="sourceId : ${definition.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${definition.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -281,7 +285,7 @@
             <h3>Besoin ou but</h3>
             <p>
                 <span th:text="${technologySheet.purpose.text}"></span>
-                <span th:each="sourceId : ${technologySheet.purpose.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${technologySheet.purpose.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </p>
         </div>
         <div th:if="${technologySheet != null and !#lists.isEmpty(technologySheet.functions)}">
@@ -290,7 +294,7 @@
             <li th:each="function : ${technologySheet.functions}">
                 <strong th:text="${function.name}"></strong> —
                 <span th:text="${function.description}"></span>
-                <span th:each="sourceId : ${function.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${function.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -300,7 +304,7 @@
             <li th:each="component : ${technologySheet.components}">
                 <strong th:text="${component.name}"></strong> —
                 <span th:text="${component.role}"></span>
-                <span th:each="sourceId : ${component.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${component.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </li>
             </ul>
         </div>
@@ -309,7 +313,7 @@
             <ol>
                 <li th:each="step : ${technologySheet.operatingPrinciple}">
                     <span th:text="${step.text}"></span>
-                    <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    <a class="source-reference" th:each="sourceId : ${step.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                 </li>
             </ol>
         </div>
@@ -318,14 +322,14 @@
             <h3>Règle</h3>
             <p th:if="${frenchGrammarSheet.rule != null}">
                 <span th:text="${frenchGrammarSheet.rule.text}"></span>
-                <span th:each="sourceId : ${frenchGrammarSheet.rule.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                <a class="source-reference" th:each="sourceId : ${frenchGrammarSheet.rule.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
             </p>
             <div th:if="${!#lists.isEmpty(frenchGrammarSheet.examples)}">
                 <h3>Exemples du cours</h3>
                 <ul>
                     <li th:each="example : ${frenchGrammarSheet.examples}">
                         <span th:text="${example.text}"></span>
-                        <span th:each="sourceId : ${example.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${example.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -334,7 +338,7 @@
                 <ul>
                     <li th:each="exception : ${frenchGrammarSheet.exceptions}">
                         <span th:text="${exception.text}"></span>
-                        <span th:each="sourceId : ${exception.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${exception.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -343,7 +347,7 @@
                 <ul>
                     <li th:each="pitfall : ${frenchGrammarSheet.pitfalls}">
                         <span th:text="${pitfall.text}"></span>
-                        <span th:each="sourceId : ${pitfall.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${pitfall.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -354,7 +358,7 @@
                 <h3>Résumé</h3>
                 <p>
                     <span th:text="${frenchWorkSheet.summary.text}"></span>
-                    <span th:each="sourceId : ${frenchWorkSheet.summary.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                    <a class="source-reference" th:each="sourceId : ${frenchWorkSheet.summary.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                 </p>
             </div>
             <div th:if="${!#lists.isEmpty(frenchWorkSheet.characters)}">
@@ -363,7 +367,7 @@
                     <li th:each="character : ${frenchWorkSheet.characters}">
                         <strong th:text="${character.name}"></strong> —
                         <span th:text="${character.description}"></span>
-                        <span th:each="sourceId : ${character.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${character.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -372,7 +376,7 @@
                 <ul>
                     <li th:each="workTheme : ${frenchWorkSheet.themes}">
                         <span th:text="${workTheme.text}"></span>
-                        <span th:each="sourceId : ${workTheme.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${workTheme.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -381,7 +385,7 @@
                 <ul>
                     <li th:each="technique : ${frenchWorkSheet.writingTechniques}">
                         <span th:text="${technique.text}"></span>
-                        <span th:each="sourceId : ${technique.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${technique.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -390,7 +394,7 @@
                 <ul>
                     <li th:each="quote : ${frenchWorkSheet.quotes}">
                         « <span th:text="${quote.text}"></span> »
-                        <span th:each="sourceId : ${quote.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${quote.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
@@ -402,7 +406,7 @@
                 <ol>
                     <li th:each="step : ${frenchMethodSheet.steps}">
                         <span th:text="${step.instruction}"></span>
-                        <span th:each="sourceId : ${step.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${step.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ol>
             </div>
@@ -411,18 +415,19 @@
                 <ul>
                     <li th:each="tip : ${frenchMethodSheet.tips}">
                         <span th:text="${tip.text}"></span>
-                        <span th:each="sourceId : ${tip.sourceIds}" th:text="${' [' + sourceId + ']'}"></span>
+                        <a class="source-reference" th:each="sourceId : ${tip.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>
                     </li>
                 </ul>
             </div>
         </div>
     </section>
 
-    <section th:if="${!#lists.isEmpty(sheet.generalKnowledge)}">
-        <h2>Complément de connaissances générales — à vérifier</h2>
+    <section th:if="${!#lists.isEmpty(sheet.generalKnowledge)}"
+             class="sheet-section sheet-general-knowledge">
+        <h2>Complément de connaissances générales <span class="status-badge status-warning">À vérifier</span></h2>
         <ul>
             <li th:each="item : ${sheet.generalKnowledge}">
-                <strong th:text="${'[' + item.origin + '] — À vérifier'}"></strong>
+                <strong th:text="${'[' + item.origin + ']'}"></strong>
                 <span th:text="${item.text}"></span>
             </li>
         </ul>
@@ -435,8 +440,8 @@
         </ul>
     </section>
 
-    <section th:if="${questionGenerationMessage}" role="status">
-        <p th:text="${questionGenerationMessage}"></p>
+    <section th:if="${questionGenerationMessage}" role="status" class="screen-only">
+        <p th:replace="~{fragments/components :: message(${questionGenerationMessage}, 'info')}"></p>
         <ul th:if="${rejectedQuestions}">
             <li th:each="rejected : ${rejectedQuestions}">
                 <strong th:text="${rejected.prompt}"></strong> —
@@ -445,7 +450,7 @@
         </ul>
     </section>
 
-    <section th:if="${!#lists.isEmpty(revisionQuestions)}">
+    <section th:if="${!#lists.isEmpty(revisionQuestions)}" class="screen-only">
         <h2>Questions générées à partir du cours</h2>
         <article th:each="question : ${revisionQuestions}">
             <h3 th:text="${question.type}"></h3>
@@ -467,8 +472,8 @@
 
     <section>
         <h2>Sources</h2>
-        <ul>
-            <li th:each="source : ${sheet.sources}">
+        <ul class="source-list">
+            <li th:each="source : ${sheet.sources}" th:id="'source-' + ${source.id}">
                 <strong th:text="${'[' + source.id + ']'}"></strong>
                 <span th:if="${source.origin == 'COURSE'}">
                     Cours — fichier <span th:text="${source.sourceFile}"></span>,
@@ -485,14 +490,21 @@
         </ul>
     </section>
 
-    <form th:if="${needsVerification}" method="post" th:action="@{/sheets/{id}/verify(id=${sheet.id})}">
-        <button type="submit">Valider</button>
-    </form>
-    <form th:if="${canGenerateQuestions}" method="post"
-          th:action="@{/sheets/{id}/questions/generate(id=${sheet.id})}">
-        <button type="submit">Générer des questions</button>
-    </form>
-    <section th:if="${canGenerateQuestions}" aria-labelledby="revision-questions-title">
+    <div class="form-actions screen-only">
+        <form th:if="${needsVerification}" method="post" th:action="@{/sheets/{id}/verify(id=${sheet.id})}">
+            <button th:replace="~{fragments/components :: button('Valider la fiche', 'primary', 'submit')}"></button>
+        </form>
+        <form th:if="${canGenerateQuestions}" method="post"
+              th:action="@{/sheets/{id}/questions/generate(id=${sheet.id})}">
+            <button th:replace="~{fragments/components :: button(
+                'Générer des questions', 'primary', 'submit')}"></button>
+        </form>
+        <form method="get" th:action="@{/sheets/{id}/export(id=${sheet.id})}">
+            <button th:replace="~{fragments/components :: button(
+                'Exporter en Markdown', 'secondary', 'submit')}"></button>
+        </form>
+    </div>
+    <section th:if="${canGenerateQuestions}" aria-labelledby="revision-questions-title" class="screen-only">
         <h2 id="revision-questions-title">Questions de révision</h2>
         <p th:text="${revisionQuestions.size() == 1 ? '1 question disponible dans les séances.'
             : revisionQuestions.size() + ' questions disponibles dans les séances.'}"></p>
@@ -500,9 +512,7 @@
             Démarrer la révision sur cette fiche
         </a>
     </section>
-    <form method="get" th:action="@{/sheets/{id}/export(id=${sheet.id})}">
-        <button type="submit">Exporter en Markdown</button>
-    </form>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

@@ -1,21 +1,34 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Cartable</title>
+    <th:block th:replace="~{fragments/layout :: head('Accueil')}"></th:block>
     <meta th:if="${hasCoursesInProgress}" http-equiv="refresh" content="10">
 </head>
 <body>
-<main>
-    <h1>Cartable</h1>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
+    <h1>Réviser avec ses cours</h1>
+    <p class="page-intro">Importez vos cours, préparez des fiches et révisez à votre rythme.</p>
 
-    <section>
-        <h2>Importer un cours</h2>
+    <section aria-labelledby="course-import-title">
+        <h2 id="course-import-title">Importer un cours</h2>
         <p>La taille maximale du fichier est de 25 Mo.</p>
-        <p th:if="${importSuccess}" th:text="${importSuccess}" role="status"></p>
-        <p th:if="${importError}" th:text="${importError}" role="alert"></p>
-        <p th:if="${reviewSuccess}" th:text="${reviewSuccess}" role="status"></p>
-        <p th:if="${reviewError}" th:text="${reviewError}" role="alert"></p>
+        <div th:if="${importSuccess}">
+            <p th:replace="~{fragments/components :: message(${importSuccess}, 'success')}"></p>
+        </div>
+        <div th:if="${importError}">
+            <p th:replace="~{fragments/components :: message(${importError}, 'error')}"></p>
+        </div>
+        <div th:if="${reviewSuccess}">
+            <p th:replace="~{fragments/components :: message(${reviewSuccess}, 'success')}"></p>
+        </div>
+        <div th:if="${reviewError}">
+            <p th:replace="~{fragments/components :: message(${reviewError}, 'error')}"></p>
+        </div>
+        <div th:if="${hasCoursesInProgress}">
+            <p th:replace="~{fragments/components :: waiting('Traitement du cours en cours.')}"></p>
+        </div>
         <form method="post" action="/courses" enctype="multipart/form-data">
             <label for="course-file">Fichier(s) du cours (PDF, Word ou images JPEG, PNG et WebP)</label>
             <input id="course-file" type="file" name="file"
@@ -24,72 +37,68 @@
             <ol id="course-file-order" aria-live="polite"></ol>
             <p id="course-file-error" role="alert"></p>
 
-            <label for="course-subject">Matière</label>
-            <select id="course-subject" name="subject" required>
-                <option value="" selected disabled>Choisir une matière</option>
-                <option th:each="option : ${subjects}"
-                        th:value="${option.value}"
-                        th:text="${option.label}"></option>
-            </select>
+            <div th:replace="~{fragments/components :: selectField(
+                'Matière', 'course-subject', 'subject', ${subjects}, null, 'Choisir une matière', true)}"></div>
 
-            <button type="submit">Importer le cours</button>
+            <button th:replace="~{fragments/components :: button('Importer le cours', 'primary', 'submit')}"></button>
         </form>
     </section>
 
-    <section>
-        <h2>Cours importés</h2>
-        <p th:if="${hasCoursesInProgress}">Cette page s’actualise automatiquement toutes les 10 secondes pendant le traitement.</p>
+    <section aria-labelledby="imported-courses-title">
+        <h2 id="imported-courses-title">Cours importés</h2>
+        <p th:if="${hasCoursesInProgress}" role="status">
+            Cette page s’actualise automatiquement toutes les 10 secondes pendant le traitement.
+        </p>
         <p><a href="/">Actualiser l’état des cours</a></p>
         <p th:if="${#lists.isEmpty(courses)}">Aucun cours importé pour le moment.</p>
-        <table th:unless="${#lists.isEmpty(courses)}">
-            <thead>
-            <tr>
-                <th scope="col">Fichier</th>
-                <th scope="col">Matière</th>
-                <th scope="col">Importé le</th>
-                <th scope="col">État</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="course : ${courses}">
-                <td th:text="${course.fileName}"></td>
-                <td th:text="${subjectLabels[course.subject]}"></td>
-                <td th:text="${course.importedAt}"></td>
-                <td>
+        <div class="course-list" th:unless="${#lists.isEmpty(courses)}">
+            <article class="course-card" th:each="course : ${courses}">
+                <header>
+                    <h3 th:text="${course.fileName}"></h3>
+                    <span th:class="${'status-badge ' + (course.status.name() == 'FAILED' ? 'status-error'
+                        : (course.status.name() == 'TEXT_TO_REVIEW' ? 'status-warning'
+                        : (course.status.name() == 'INDEXED' ? 'status-success' : 'status-info')))}"
+                          th:text="${course.requiresImageReading and course.status.name() == 'IMPORTED'
+                            ? 'Lecture d’images requise — en attente' : course.status.label()}"></span>
+                </header>
+                <p><strong>Matière :</strong> <span th:text="${subjectLabels[course.subject]}"></span></p>
+                <p><strong>Importé le :</strong> <time th:text="${course.importedAt}"></time></p>
+                <div th:if="${course.status.name() == 'TEXT_EXTRACTION_IN_PROGRESS'}">
+                    <p th:replace="~{fragments/components :: waiting('Extraction du texte en cours.')}"></p>
+                </div>
+                <p th:if="${course.status.name() == 'TEXT_TO_REVIEW'}">
                     <a th:if="${course.status.name() == 'TEXT_TO_REVIEW'}"
                        th:href="@{/courses/{courseId}/review(courseId=${course.id})}">
                         Relire et valider le texte
                     </a>
-                    <span th:if="${course.requiresImageReading and course.status.name() == 'IMPORTED'}">
-                        <span title="Lecture d’images requise">En attente de lecture des images</span>
-                    </span>
-                    <span th:unless="${course.requiresImageReading and course.status.name() == 'IMPORTED'}"
-                          th:text="${course.status.label()}"></span>
-                    <span th:if="${course.totalPages > 0}"
-                          th:text="${' — page ' + course.processedPages + '/' + course.totalPages}"></span>
-                    <p th:if="${course.failureMessage}" th:text="${course.failureMessage}" role="alert"></p>
-                </td>
-            </tr>
-            </tbody>
-        </table>
+                </p>
+                <p th:if="${course.totalPages > 0}"
+                   th:text="${'Pages traitées : ' + course.processedPages + ' / ' + course.totalPages}"></p>
+                <div th:if="${course.failureMessage}">
+                    <p th:replace="~{fragments/components :: message(${course.failureMessage}, 'error')}"></p>
+                </div>
+            </article>
+        </div>
     </section>
 
-    <section>
-        <h2>Créer une fiche de révision</h2>
-        <p>Choisissez la matière et le thème de la fiche.</p>
-        <a href="/sheets/new">Demander une fiche</a>
-    </section>
-
-    <section>
-        <h2>Réviser</h2>
-        <p>Répondez aux questions des fiches vérifiées.</p>
-        <a href="/revision">Démarrer une séance</a>
+    <section class="card-grid" aria-label="Actions principales">
+        <article th:replace="~{fragments/components :: card(
+            'Créer une fiche de révision',
+            'Choisissez la matière et le thème de la fiche.',
+            '/sheets/new',
+            'Demander une fiche')}"></article>
+        <article th:replace="~{fragments/components :: card(
+            'Réviser',
+            'Répondez aux questions des fiches vérifiées.',
+            '/revision',
+            'Démarrer une séance')}"></article>
     </section>
 
     <section>
         <h2>Référentiel officiel</h2>
         <form method="post" action="/references/update">
-            <button type="submit">Mettre à jour le référentiel</button>
+            <button th:replace="~{fragments/components :: button(
+                'Mettre à jour le référentiel', 'secondary', 'submit')}"></button>
         </form>
         <div th:if="${referenceUpdateReport != null}" role="status">
             <p th:text="${referenceUpdateReport.updatedDocuments + ' document(s) mis à jour, '
@@ -108,6 +117,7 @@
         </div>
     </section>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 <script>
     const fileInput = document.getElementById("course-file");
     const fileOrder = document.getElementById("course-file-order");
