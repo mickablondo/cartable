@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Séance de révision — Cartable</title>
+</head>
+<body>
+<main>
+    <p><a href="/">Retour à l’accueil</a></p>
+    <h1>Démarrer une séance de révision</h1>
+    <p th:if="${formError}" th:text="${formError}" role="alert"></p>
+    <section th:unless="${#lists.isEmpty(inProgressSessions)}" aria-labelledby="resume-title">
+        <h2 id="resume-title">Reprendre une séance en cours</h2>
+        <ul>
+            <li th:each="resumeSession : ${inProgressSessions}">
+                <a th:href="@{/revision/sessions/{sessionId}(sessionId=${resumeSession.id})}">
+                    <span th:text="${resumeSession.subjectLabel}"></span>
+                    <span th:if="${resumeSession.theme}" th:text="${' — ' + resumeSession.theme}"></span>
+                </a>
+                <span th:text="${' — ' + resumeSession.answeredQuestionCount + ' / '
+                    + resumeSession.totalQuestionCount + ' question(s) traitée(s)'}"></span>
+            </li>
+        </ul>
+    </section>
+    <form method="post" action="/revision/sessions">
+        <label for="subject">Matière</label>
+        <select id="subject" name="subject" required>
+            <option value="" selected disabled>Choisir une matière</option>
+            <option th:each="option : ${subjects}"
+                    th:value="${option.value}"
+                    th:text="${option.label}"></option>
+        </select>
+
+        <label for="theme">Thème (facultatif)</label>
+        <input id="theme" name="theme" type="text">
+
+        <label for="question-count">Nombre de questions</label>
+        <input id="question-count" name="questionCount" type="number" min="1"
+               th:value="${defaultQuestionCount}" required>
+
+        <button type="submit">Démarrer</button>
+    </form>
+</main>
+</body>
+</html>

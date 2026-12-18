@@ -95,6 +95,38 @@ public class QuestionRepository {
 			sheetId);
 	}
 
+	public List<QuestionReadResult> findBySubject(Subject subject, String theme) {
+		if (subject == null) {
+			throw new IllegalArgumentException("La matière est obligatoire.");
+		}
+		String sql = """
+			SELECT id, question_type, subject, theme, source_sheet_id, source_reference,
+			       status, created_at, schema_version, content
+			FROM revision_question
+			WHERE subject = ? AND status = ?
+			""" + (theme == null ? "" : " AND theme = ?")
+			+ " ORDER BY created_at, id";
+		Object[] parameters = theme == null
+			? new Object[] { subject.name(), QuestionStatus.ACTIVE.name() }
+			: new Object[] { subject.name(), QuestionStatus.ACTIVE.name(), theme };
+		return jdbcTemplate.query(sql, (resultSet, rowNumber) -> read(resultSet), parameters);
+	}
+
+	public List<QuestionReadResult> findByIds(List<UUID> questionIds) {
+		if (questionIds == null || questionIds.isEmpty()) {
+			return List.of();
+		}
+		String placeholders = String.join(", ", java.util.Collections.nCopies(questionIds.size(), "?"));
+		return jdbcTemplate.query("""
+			SELECT id, question_type, subject, theme, source_sheet_id, source_reference,
+			       status, created_at, schema_version, content
+			FROM revision_question
+			WHERE id IN (
+			""" + placeholders + ")",
+			(resultSet, rowNumber) -> read(resultSet),
+			questionIds.toArray());
+	}
+
 	public void disableForSheet(UUID sheetId) {
 		jdbcTemplate.update(
 			"UPDATE revision_question SET status = ? WHERE source_sheet_id = ? AND status <> ?",
