@@ -61,6 +61,10 @@ class QuestionModelTests {
 			new AnswerOption(" Réponse ", true),
 			new AnswerOption("réponse", false),
 			new AnswerOption("Autre", false))));
+		assertThrows(IllegalArgumentException.class, () -> multipleChoice(List.of(
+			new AnswerOption("Réponse exacte", true),
+			new AnswerOption("Réponse   exacte", false),
+			new AnswerOption("Autre", false))));
 	}
 
 	@Test

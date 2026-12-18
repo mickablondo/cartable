@@ -15,6 +15,14 @@ import dev.mickablondo.cartable.course.api.CourseQueryService;
 import dev.mickablondo.cartable.course.api.CourseReviewService;
 import dev.mickablondo.cartable.course.model.CourseStatus;
 import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.revision.api.QuestionGenerationException;
+import dev.mickablondo.cartable.revision.api.QuestionGenerationService;
+import dev.mickablondo.cartable.revision.api.QuestionQueryService;
+import dev.mickablondo.cartable.revision.model.AnswerOption;
+import dev.mickablondo.cartable.revision.model.MultipleChoiceQuestion;
+import dev.mickablondo.cartable.revision.model.QuestionGenerationResult;
+import dev.mickablondo.cartable.revision.model.QuestionStatus;
+import dev.mickablondo.cartable.revision.model.RejectedQuestion;
 import dev.mickablondo.cartable.sheet.model.GenericSheet;
 import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyCharacter;
 import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyEvent;
@@ -105,6 +113,12 @@ class CourseAndSheetControllerTests {
 
 	@MockitoBean
 	private SheetMarkdownExportService sheetMarkdownExportService;
+
+	@MockitoBean
+	private QuestionGenerationService questionGenerationService;
+
+	@MockitoBean
+	private QuestionQueryService questionQueryService;
 
 	@Test
 	void importsCourseWithRequiredSubjectAndDeletesTemporaryUpload() throws Exception {
@@ -501,6 +515,62 @@ class CourseAndSheetControllerTests {
 		verify(sheetMarkdownExportService).exportMarkdown(sheet.id());
 	}
 
+	@Test
+	void generatesQuestionsOnDemandAndReportsRejectedQuestions() throws Exception {
+		Sheet sheet = verifiedSampleSheet();
+		var question = new MultipleChoiceQuestion(
+			UUID.randomUUID(), Subject.MATHEMATICS, sheet.theme(), sheet.id(), "keyConcepts/0",
+			QuestionStatus.ACTIVE, Instant.now(), "Que représente une fraction ?", List.of(
+				new AnswerOption("Un quotient.", true),
+				new AnswerOption("Une addition.", false),
+				new AnswerOption("Une soustraction.", false)));
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+		when(questionGenerationService.generateForSheet(sheet.id())).thenReturn(new QuestionGenerationResult(
+			List.of(question), List.of(new RejectedQuestion("Question ?", "Réponse non issue du cours.")), false));
+
+		mockMvc.perform(post("/sheets/{id}/questions/generate", sheet.id()))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/sheets/" + sheet.id()))
+			.andExpect(flash().attribute("questionGenerationMessage", "1 question(s) créée(s), 1 rejetée(s)."))
+			.andExpect(flash().attribute("rejectedQuestions",
+				List.of(new RejectedQuestion("Question ?", "Réponse non issue du cours."))));
+
+		verify(questionGenerationService).generateForSheet(sheet.id());
+	}
+
+	@Test
+	void displaysGeneratedQuestionsAndTheGenerateButtonForVerifiedSheets() throws Exception {
+		Sheet sheet = verifiedSampleSheet();
+		var question = new MultipleChoiceQuestion(
+			UUID.randomUUID(), Subject.MATHEMATICS, sheet.theme(), sheet.id(), "keyConcepts/0",
+			QuestionStatus.ACTIVE, Instant.now(), "Que représente une fraction ?", List.of(
+				new AnswerOption("Un quotient.", true),
+				new AnswerOption("Une addition.", false),
+				new AnswerOption("Une soustraction.", false)));
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+		when(questionQueryService.findAvailableForSheet(sheet.id())).thenReturn(List.of(question));
+
+		mockMvc.perform(get("/sheets/{id}", sheet.id()))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Générer des questions")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Questions générées à partir du cours")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Un quotient.")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("bonne réponse")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("keyConcepts/0")));
+	}
+
+	@Test
+	void displaysTheReasonWhenQuestionGenerationIsRejected() throws Exception {
+		Sheet sheet = sampleSheet();
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+		when(questionGenerationService.generateForSheet(sheet.id()))
+			.thenThrow(new QuestionGenerationException("La fiche doit être vérifiée."));
+
+		mockMvc.perform(post("/sheets/{id}/questions/generate", sheet.id()))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(flash().attribute("questionGenerationMessage", "La fiche doit être vérifiée."));
+	}
+
 	private static Sheet sampleSheet() {
 		SheetSource courseSource = new SheetSource(
 			"C1", "COURSE", "cours-maths.pdf", "Chapitre 2", null, null, null);
@@ -522,6 +592,14 @@ class CourseAndSheetControllerTests {
 			List.of(courseSource, referenceSource),
 			SheetStatus.TO_VERIFY,
 			Instant.parse("2026-11-15T10:00:00Z"));
+	}
+
+	private static Sheet verifiedSampleSheet() {
+		GenericSheet sheet = (GenericSheet) sampleSheet();
+		return new GenericSheet(
+			sheet.id(), sheet.subject(), sheet.theme(), sheet.sheetType(), sheet.schemaVersion(),
+			sheet.keyConcepts(), sheet.definitions(), sheet.landmarks(), sheet.generalKnowledge(),
+			sheet.limitations(), sheet.sources(), SheetStatus.VERIFIED, sheet.generatedAt());
 	}
 
 }

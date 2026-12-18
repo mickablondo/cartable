@@ -20,10 +20,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -44,6 +47,7 @@ class QuestionRepositoryIntegrationTests {
 	@BeforeEach
 	void clearQuestions() {
 		jdbcTemplate.update("DELETE FROM revision_question");
+		jdbcTemplate.update("DELETE FROM revision_question_generation WHERE source_sheet_id = ?", sheetId);
 	}
 
 	@Test
@@ -126,6 +130,16 @@ class QuestionRepositoryIntegrationTests {
 
 		var result = questions.findBySheet(sheetId).getFirst();
 		assertEquals(QuestionStatus.DISABLED, result.question().status());
+	}
+
+	@Test
+	@Transactional
+	void serializesQuestionGenerationForTheSameSheet() {
+		assertFalse(questions.acquireGenerationLock(sheetId));
+		assertTrue(questions.acquireGenerationLock(sheetId));
+		assertEquals(1, jdbcTemplate.queryForObject(
+			"SELECT count(*) FROM revision_question_generation WHERE source_sheet_id = ?",
+			Integer.class, sheetId));
 	}
 
 }
