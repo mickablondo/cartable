@@ -189,3 +189,10 @@ docker compose exec ollama ollama pull bge-m3
 - La séance présente une seule question à la fois. Après la réponse, sa correction est affichée séparément avant de permettre de passer à la question suivante.
 - Le résultat final présente le score et les questions ratées, avec la possibilité de démarrer une nouvelle séance limitée à ces questions.
 - Les pages de révision sont adaptées aux écrans mobiles et testées avec des contrôleurs MVC ; le module `web` utilise uniquement les API publiques des modules.
+
+#### v4.5 — Qualité et suivi
+- Chaque question peut être signalée depuis une séance. Elle passe à `FLAGGED` et sort immédiatement des nouveaux tirages.
+- La page « Questions signalées » permet de réactiver, désactiver ou supprimer logiquement une question. La suppression conserve les séances et l'historique déjà associés.
+- L'historique des tentatives est conservé dans les réponses des séances : date et résultat, sans compte utilisateur. Une page dédiée le présente par question.
+- Le tirage donne environ 70 % des places aux questions ratées au moins deux fois, en privilégiant celles avec le plus d'erreurs, et réserve le reste aux questions jamais répondues. Les places restantes sont complétées avec les questions disponibles ; avec une seule place et une question nouvelle, celle-ci est choisie.
+- Les tests unitaires vérifient les parts, les priorités, le tirage d'une question nouvelle et le remplissage sans doublon. Aucun modèle réel n'est appelé.

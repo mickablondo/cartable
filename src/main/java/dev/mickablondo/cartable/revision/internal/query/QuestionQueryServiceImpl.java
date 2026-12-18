@@ -4,12 +4,14 @@ import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import dev.mickablondo.cartable.revision.api.QuestionQueryService;
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.internal.persistence.QuestionRepository;
 import dev.mickablondo.cartable.revision.model.Question;
+import dev.mickablondo.cartable.revision.model.QuestionAttempt;
 import dev.mickablondo.cartable.revision.model.QuestionReadResult;
 import dev.mickablondo.cartable.revision.model.QuestionStatus;
 import dev.mickablondo.cartable.sheet.api.SheetQueryService;
@@ -67,6 +69,17 @@ class QuestionQueryServiceImpl implements QuestionQueryService {
 	@Override
 	public List<QuestionReadResult> findBySheet(UUID sheetId) {
 		return questions.findBySheet(sheetId);
+	}
+
+	@Override
+	public Optional<Question> findQuestion(UUID questionId) {
+		QuestionReadResult result = questions.findById(questionId);
+		return result == null ? Optional.empty() : Optional.ofNullable(result.question());
+	}
+
+	@Override
+	public List<QuestionAttempt> findHistory(UUID questionId) {
+		return questions.findHistory(questionId);
 	}
 
 }

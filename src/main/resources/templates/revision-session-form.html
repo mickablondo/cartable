@@ -17,6 +17,9 @@
 <main>
     <p><a href="/">Retour à l’accueil</a></p>
     <h1>Démarrer une séance de révision</h1>
+    <p><a href="/revision/questions/flagged">
+        Questions signalées (<span th:text="${flaggedQuestionCount}"></span>)
+    </a></p>
     <p th:if="${formError}" th:text="${formError}" role="alert"></p>
     <p th:if="${noQuestionsAvailable and sourceSheetId != null}" role="status">
         Cette fiche n’a pas encore de question disponible.

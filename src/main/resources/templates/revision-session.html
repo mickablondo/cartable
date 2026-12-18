@@ -25,6 +25,7 @@
     <p th:if="${shorterThanRequested}" role="status"
        th:text="${availabilityMessage}"></p>
     <p th:if="${formError}" th:text="${formError}" role="alert"></p>
+    <p th:if="${questionMessage}" th:text="${questionMessage}" role="status"></p>
 
     <section th:if="${revisionSession.status.name() == 'COMPLETED'}" aria-labelledby="result-title">
         <h2 id="result-title">Résultat</h2>
@@ -38,6 +39,12 @@
                 <p th:text="${'Réponse attendue : ' + question.expectedAnswer}"></p>
                 <p th:text="${question.item.explanation}"></p>
                 <a th:href="@{/sheets/{sheetId}(sheetId=${question.sourceSheetId})}">Ouvrir la fiche source</a>
+                <a th:href="@{/revision/questions/{questionId}/history
+                    (questionId=${question.item.question.id})}">Voir l’historique</a>
+                <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
+                    (sessionId=${revisionSession.id},questionId=${question.item.question.id})}" method="post">
+                    <button type="submit">Signaler une erreur</button>
+                </form>
             </li>
         </ol>
         <form th:if="${!#lists.isEmpty(missedQuestions)}"
@@ -57,6 +64,12 @@
         <p th:text="${'Réponse attendue : ' + correctionQuestion.expectedAnswer}"></p>
         <p th:text="${correctionQuestion.item.explanation}"></p>
         <a th:href="@{/sheets/{sheetId}(sheetId=${correctionQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
+        <a th:href="@{/revision/questions/{questionId}/history
+            (questionId=${correctionQuestion.item.question.id})}">Voir l’historique</a>
+        <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
+            (sessionId=${revisionSession.id},questionId=${correctionQuestion.item.question.id})}" method="post">
+            <button type="submit">Signaler une erreur</button>
+        </form>
         <form th:action="@{/revision/sessions/{sessionId}(sessionId=${revisionSession.id})}" method="get">
             <input type="hidden" name="question" th:value="${nextQuestionPosition}">
             <button type="submit">Question suivante</button>
@@ -89,6 +102,12 @@
             <textarea th:if="${currentQuestion.shortAnswer}" id="short-answer" name="answer" required></textarea>
             <button type="submit">Valider ma réponse</button>
         </form>
+        <a th:href="@{/revision/questions/{questionId}/history
+            (questionId=${currentQuestion.item.question.id})}">Voir l’historique</a>
+        <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
+            (sessionId=${revisionSession.id},questionId=${currentQuestion.item.question.id})}" method="post">
+            <button type="submit">Signaler une erreur</button>
+        </form>
 
     </section>
 
@@ -100,6 +119,12 @@
         <p th:text="${'Réponse attendue : ' + currentQuestion.expectedAnswer}"></p>
         <p th:text="${currentQuestion.item.explanation}"></p>
         <a th:href="@{/sheets/{sheetId}(sheetId=${currentQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
+        <a th:href="@{/revision/questions/{questionId}/history
+            (questionId=${currentQuestion.item.question.id})}">Voir l’historique</a>
+        <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
+            (sessionId=${revisionSession.id},questionId=${currentQuestion.item.question.id})}" method="post">
+            <button type="submit">Signaler une erreur</button>
+        </form>
         <form th:action="@{/revision/sessions/{sessionId}/answers/{position}/assessment
                 (sessionId=${revisionSession.id},position=${currentQuestion.item.position})}"
               method="post">

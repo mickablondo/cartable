@@ -2,11 +2,11 @@ package dev.mickablondo.cartable.revision.internal.session;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
@@ -15,6 +15,7 @@ import dev.mickablondo.cartable.revision.api.QuestionQueryService;
 import dev.mickablondo.cartable.revision.api.RevisionSessionException;
 import dev.mickablondo.cartable.revision.api.RevisionSessionService;
 import dev.mickablondo.cartable.revision.internal.persistence.QuestionRepository;
+import dev.mickablondo.cartable.revision.internal.persistence.QuestionAttemptSummary;
 import dev.mickablondo.cartable.revision.internal.persistence.RevisionSessionRepository;
 import dev.mickablondo.cartable.revision.internal.persistence.StoredRevisionSession;
 import dev.mickablondo.cartable.revision.internal.persistence.StoredRevisionSessionQuestion;
@@ -75,8 +76,10 @@ class RevisionSessionServiceImpl implements RevisionSessionService {
 		if (available.isEmpty()) {
 			throw new InsufficientQuestionsException(available.size(), requestedCount);
 		}
-		Collections.shuffle(available);
-		List<Question> selected = List.copyOf(available.subList(0, Math.min(requestedCount, available.size())));
+		Map<UUID, QuestionAttemptSummary> attemptSummaries = questionRepository.findAttemptSummary(
+			available.stream().map(Question::id).toList());
+		List<Question> selected = new QuestionSelectionPolicy().select(
+			available, attemptSummaries, requestedCount, new Random());
 		return createSession(subject, selectedTheme, requestedCount, available.size(), selected);
 	}
 

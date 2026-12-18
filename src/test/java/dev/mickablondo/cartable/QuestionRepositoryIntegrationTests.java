@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.internal.persistence.QuestionRepository;
+import dev.mickablondo.cartable.revision.internal.persistence.QuestionAttemptSummary;
 import dev.mickablondo.cartable.revision.internal.persistence.RevisionSessionRepository;
 import dev.mickablondo.cartable.revision.internal.persistence.StoredRevisionSessionQuestion;
 import dev.mickablondo.cartable.revision.model.AnswerOption;
@@ -161,9 +162,40 @@ class QuestionRepositoryIntegrationTests {
 		var reloaded = revisionSessions.findById(sessionId).orElseThrow();
 		assertEquals("Un quotient.", reloaded.questions().getFirst().answer());
 		assertEquals(Boolean.TRUE, reloaded.questions().getFirst().correct());
+		assertEquals(1, questions.findHistory(question.id()).size());
+		assertEquals(sessionId, questions.findHistory(question.id()).getFirst().sessionId());
+		assertEquals(startedAt.plusSeconds(5), questions.findHistory(question.id()).getFirst().answeredAt());
+		assertTrue(questions.findHistory(question.id()).getFirst().correct());
+		assertEquals(
+			java.util.Map.of(question.id(), new QuestionAttemptSummary(1, 0)),
+			questions.findAttemptSummary(List.of(question.id())));
 		assertEquals(dev.mickablondo.cartable.revision.model.RevisionSessionStatus.COMPLETED, reloaded.status());
 		assertEquals(1, reloaded.score());
 		assertEquals(List.of(), revisionSessions.findInProgressSessionIds());
+	}
+
+	@Test
+	void keepsDeletedQuestionsOutOfNewSessionsAndPreservesExistingSessionHistory() {
+		var question = new ShortAnswerQuestion(
+			UUID.randomUUID(), Subject.MATHEMATICS, "Fractions", sheetId, "keyConcepts/0",
+			QuestionStatus.FLAGGED, Instant.parse("2026-12-06T12:00:00Z"),
+			"Que représente une fraction ?", "Un quotient.", "Réponse donnée par le cours.");
+		questions.save(question);
+		UUID sessionId = UUID.randomUUID();
+		Instant answeredAt = Instant.parse("2026-12-06T12:01:00Z");
+		revisionSessions.create(sessionId, Subject.MATHEMATICS, "Fractions", 1, 1, answeredAt.minusSeconds(30),
+			List.of(new StoredRevisionSessionQuestion(1, question.id(), null, null, "Correction.")));
+		revisionSessions.submitAnswer(sessionId, 1, "Un quotient.", null, answeredAt);
+		revisionSessions.submitSelfAssessment(sessionId, 1, true);
+		assertTrue(questions.changeStatus(question.id(), QuestionStatus.FLAGGED, QuestionStatus.DELETED));
+
+		var deletedQuestion = questions.findById(question.id());
+
+		assertEquals(QuestionStatus.DELETED, deletedQuestion.question().status());
+		assertEquals(QuestionStatus.DELETED, questions.findStatus(question.id()));
+		assertEquals(List.of(), questions.findBySubject(Subject.MATHEMATICS, null));
+		assertEquals(sessionId, revisionSessions.findById(sessionId).orElseThrow().id());
+		assertEquals(1, questions.findHistory(question.id()).size());
 	}
 
 	@Test

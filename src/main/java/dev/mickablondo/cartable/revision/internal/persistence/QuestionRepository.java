@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
@@ -11,6 +12,7 @@ import dev.mickablondo.cartable.revision.model.MultipleChoiceQuestion;
 import dev.mickablondo.cartable.revision.model.Question;
 import dev.mickablondo.cartable.revision.model.QuestionReadResult;
 import dev.mickablondo.cartable.revision.model.QuestionStatus;
+import dev.mickablondo.cartable.revision.model.QuestionAttempt;
 import dev.mickablondo.cartable.revision.model.ShortAnswerQuestion;
 import dev.mickablondo.cartable.revision.model.TrueFalseQuestion;
 import org.slf4j.Logger;
@@ -95,6 +97,86 @@ public class QuestionRepository {
 			sheetId);
 	}
 
+	public QuestionReadResult findById(UUID questionId) {
+		if (questionId == null) {
+			throw new IllegalArgumentException("L'identifiant de la question est obligatoire.");
+		}
+		List<QuestionReadResult> results = jdbcTemplate.query("""
+			SELECT id, question_type, subject, theme, source_sheet_id, source_reference,
+			       status, created_at, schema_version, content
+			FROM revision_question
+			WHERE id = ?
+			""", (resultSet, rowNumber) -> read(resultSet), questionId);
+		return results.isEmpty() ? null : results.getFirst();
+	}
+
+	public List<QuestionReadResult> findFlagged() {
+		return jdbcTemplate.query("""
+			SELECT id, question_type, subject, theme, source_sheet_id, source_reference,
+			       status, created_at, schema_version, content
+			FROM revision_question
+			WHERE status = ?
+			ORDER BY created_at, id
+			""", (resultSet, rowNumber) -> read(resultSet), QuestionStatus.FLAGGED.name());
+	}
+
+	public boolean changeStatus(UUID questionId, QuestionStatus expected, QuestionStatus target) {
+		return jdbcTemplate.update(
+			"UPDATE revision_question SET status = ? WHERE id = ? AND status = ?",
+			target.name(), questionId, expected.name()) == 1;
+	}
+
+	public QuestionStatus findStatus(UUID questionId) {
+		List<String> statuses = jdbcTemplate.query(
+			"SELECT status FROM revision_question WHERE id = ?",
+			(resultSet, rowNumber) -> resultSet.getString("status"),
+			questionId);
+		return statuses.isEmpty() ? null : QuestionStatus.valueOf(statuses.getFirst());
+	}
+
+	public Map<UUID, QuestionAttemptSummary> findAttemptSummary(List<UUID> questionIds) {
+		if (questionIds == null || questionIds.isEmpty()) {
+			return Map.of();
+		}
+		String placeholders = String.join(", ", java.util.Collections.nCopies(questionIds.size(), "?"));
+		String sql = """
+			SELECT question_id,
+			       count(*) FILTER (WHERE is_correct IS NOT NULL) AS attempt_count,
+			       count(*) FILTER (WHERE is_correct = FALSE) AS incorrect_count
+			FROM revision_session_question
+			WHERE question_id IN (
+			""" + placeholders + ") GROUP BY question_id";
+		return jdbcTemplate.query(sql,
+			resultSet -> {
+				Map<UUID, QuestionAttemptSummary> summaries = new java.util.LinkedHashMap<>();
+				while (resultSet.next()) {
+					summaries.put(
+						resultSet.getObject("question_id", UUID.class),
+						new QuestionAttemptSummary(
+							resultSet.getInt("attempt_count"), resultSet.getInt("incorrect_count")));
+				}
+				return summaries;
+			},
+			questionIds.toArray());
+	}
+
+	public List<QuestionAttempt> findHistory(UUID questionId) {
+		if (questionId == null) {
+			throw new IllegalArgumentException("L'identifiant de la question est obligatoire.");
+		}
+		return jdbcTemplate.query("""
+			SELECT session_id, answered_at, is_correct
+			FROM revision_session_question
+			WHERE question_id = ? AND is_correct IS NOT NULL
+			ORDER BY answered_at DESC, session_id DESC, position
+			""",
+			(resultSet, rowNumber) -> new QuestionAttempt(
+				resultSet.getObject("session_id", UUID.class),
+				resultSet.getTimestamp("answered_at").toInstant(),
+				resultSet.getBoolean("is_correct")),
+			questionId);
+	}
+
 	public List<QuestionReadResult> findBySubject(Subject subject, String theme) {
 		if (subject == null) {
 			throw new IllegalArgumentException("La matière est obligatoire.");
@@ -129,8 +211,8 @@ public class QuestionRepository {
 
 	public void disableForSheet(UUID sheetId) {
 		jdbcTemplate.update(
-			"UPDATE revision_question SET status = ? WHERE source_sheet_id = ? AND status <> ?",
-			QuestionStatus.DISABLED.name(), sheetId, QuestionStatus.DISABLED.name());
+			"UPDATE revision_question SET status = ? WHERE source_sheet_id = ? AND status NOT IN (?, ?)",
+			QuestionStatus.DISABLED.name(), sheetId, QuestionStatus.DISABLED.name(), QuestionStatus.DELETED.name());
 	}
 
 	private QuestionReadResult read(ResultSet resultSet) throws SQLException {

@@ -4,11 +4,16 @@ import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.api.InsufficientQuestionsException;
+import dev.mickablondo.cartable.revision.api.QuestionManagementException;
+import dev.mickablondo.cartable.revision.api.QuestionManagementService;
+import dev.mickablondo.cartable.revision.api.QuestionQueryService;
 import dev.mickablondo.cartable.revision.api.RevisionSessionException;
 import dev.mickablondo.cartable.revision.api.RevisionSessionService;
 import dev.mickablondo.cartable.revision.model.RevisionSession;
 import dev.mickablondo.cartable.revision.model.RevisionSessionQuestion;
 import dev.mickablondo.cartable.revision.model.RevisionSessionStatus;
+import dev.mickablondo.cartable.web.internal.view.QuestionDetailsView;
+import dev.mickablondo.cartable.web.internal.view.QuestionAttemptView;
 import dev.mickablondo.cartable.web.internal.view.RevisionSessionQuestionView;
 import dev.mickablondo.cartable.web.internal.view.RevisionSessionResumeView;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
@@ -27,12 +32,18 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 class RevisionController {
 
 	private final RevisionSessionService sessions;
+	private final QuestionManagementService questionManagement;
+	private final QuestionQueryService questionQuery;
 	private final int defaultQuestionCount;
 
 	RevisionController(
 			RevisionSessionService sessions,
+			QuestionManagementService questionManagement,
+			QuestionQueryService questionQuery,
 			@Value("${cartable.revision.session.default-question-count:10}") int defaultQuestionCount) {
 		this.sessions = sessions;
+		this.questionManagement = questionManagement;
+		this.questionQuery = questionQuery;
 		this.defaultQuestionCount = defaultQuestionCount;
 	}
 
@@ -49,6 +60,7 @@ class RevisionController {
 		model.addAttribute("selectedTheme", theme == null ? "" : theme);
 		model.addAttribute("selectedQuestionCount", questionCount == null ? defaultQuestionCount : questionCount);
 		model.addAttribute("sourceSheetId", sourceSheetId);
+		model.addAttribute("flaggedQuestionCount", questionManagement.findFlaggedQuestions().size());
 		if (!model.containsAttribute("noQuestionsAvailable")) {
 			model.addAttribute("noQuestionsAvailable", false);
 		}
@@ -56,6 +68,58 @@ class RevisionController {
 			.map(RevisionSessionResumeView::new)
 			.toList());
 		return "revision-session-form";
+	}
+
+	@PostMapping("/revision/sessions/{sessionId}/questions/{questionId}/flag")
+	String flagQuestion(
+			@PathVariable UUID sessionId,
+			@PathVariable UUID questionId,
+			RedirectAttributes redirectAttributes) {
+		try {
+			questionManagement.flagQuestion(questionId);
+			redirectAttributes.addFlashAttribute("questionMessage", "La question a été signalée.");
+		}
+		catch (QuestionManagementException exception) {
+			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
+		}
+		return "redirect:/revision/sessions/" + sessionId;
+	}
+
+	@GetMapping("/revision/questions/flagged")
+	String flaggedQuestions(Model model) {
+		model.addAttribute("flaggedQuestions", questionManagement.findFlaggedQuestions().stream()
+			.map(QuestionDetailsView::new)
+			.toList());
+		return "revision-flagged-questions";
+	}
+
+	@PostMapping("/revision/questions/{questionId}/reactivate")
+	String reactivateQuestion(@PathVariable UUID questionId, RedirectAttributes redirectAttributes) {
+		return manageFlaggedQuestion(questionId, questionManagement::reactivateQuestion,
+			"Question réactivée.", redirectAttributes);
+	}
+
+	@PostMapping("/revision/questions/{questionId}/disable")
+	String disableQuestion(@PathVariable UUID questionId, RedirectAttributes redirectAttributes) {
+		return manageFlaggedQuestion(questionId, questionManagement::disableQuestion,
+			"Question désactivée.", redirectAttributes);
+	}
+
+	@PostMapping("/revision/questions/{questionId}/delete")
+	String deleteQuestion(@PathVariable UUID questionId, RedirectAttributes redirectAttributes) {
+		return manageFlaggedQuestion(questionId, questionManagement::deleteQuestion,
+			"Question supprimée.", redirectAttributes);
+	}
+
+	@GetMapping("/revision/questions/{questionId}/history")
+	String questionHistory(@PathVariable UUID questionId, Model model) {
+		var question = questionQuery.findQuestion(questionId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cette question n'existe pas."));
+		model.addAttribute("question", new QuestionDetailsView(question));
+		model.addAttribute("attempts", questionQuery.findHistory(questionId).stream()
+			.map(QuestionAttemptView::new)
+			.toList());
+		return "revision-question-history";
 	}
 
 	@PostMapping("/revision/sessions")
@@ -198,6 +262,21 @@ class RevisionController {
 		catch (RevisionSessionException exception) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
 		}
+	}
+
+	private String manageFlaggedQuestion(
+			UUID questionId,
+			java.util.function.Consumer<UUID> action,
+			String successMessage,
+			RedirectAttributes redirectAttributes) {
+		try {
+			action.accept(questionId);
+			redirectAttributes.addFlashAttribute("managementMessage", successMessage);
+		}
+		catch (QuestionManagementException exception) {
+			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
+		}
+		return "redirect:/revision/questions/flagged";
 	}
 
 	private static Subject parseSubject(String value) {
