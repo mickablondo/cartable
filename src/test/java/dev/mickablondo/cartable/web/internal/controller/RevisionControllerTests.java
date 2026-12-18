@@ -6,15 +6,19 @@ import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.api.InsufficientQuestionsException;
+import dev.mickablondo.cartable.revision.api.QuestionManagementService;
+import dev.mickablondo.cartable.revision.api.QuestionQueryService;
 import dev.mickablondo.cartable.revision.api.RevisionSessionService;
 import dev.mickablondo.cartable.revision.model.AnswerOption;
 import dev.mickablondo.cartable.revision.model.MultipleChoiceQuestion;
+import dev.mickablondo.cartable.revision.model.QuestionAttempt;
 import dev.mickablondo.cartable.revision.model.QuestionStatus;
 import dev.mickablondo.cartable.revision.model.RevisionSession;
 import dev.mickablondo.cartable.revision.model.RevisionSessionQuestion;
 import dev.mickablondo.cartable.revision.model.RevisionSessionStatus;
 import dev.mickablondo.cartable.revision.model.ShortAnswerQuestion;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -33,12 +37,92 @@ class RevisionControllerTests {
 
 	private static final UUID SESSION_ID = UUID.randomUUID();
 	private static final UUID SHEET_ID = UUID.randomUUID();
+	private static final UUID QUESTION_ID = UUID.randomUUID();
 
 	@Autowired
 	private MockMvc mockMvc;
 
 	@MockitoBean
 	private RevisionSessionService sessions;
+
+	@MockitoBean
+	private QuestionManagementService questionManagement;
+
+	@MockitoBean
+	private QuestionQueryService questionQuery;
+
+	@BeforeEach
+	void setUp() {
+		when(questionManagement.findFlaggedQuestions()).thenReturn(List.of());
+	}
+
+	@Test
+	void rendersAnErrorReportActionForTheCurrentQuestion() throws Exception {
+		when(sessions.findSession(SESSION_ID)).thenReturn(session(List.of(
+			new RevisionSessionQuestion(1, question(UUID.randomUUID()), null, null, "Explication issue du cours."))));
+
+		mockMvc.perform(get("/revision/sessions/{sessionId}", SESSION_ID))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Signaler une erreur")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Voir l’historique")));
+	}
+
+	@Test
+	void flagsAQuestionAndReturnsToTheSession() throws Exception {
+		mockMvc.perform(post("/revision/sessions/{sessionId}/questions/{questionId}/flag",
+				SESSION_ID, QUESTION_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+				.redirectedUrl("/revision/sessions/" + SESSION_ID));
+		org.mockito.Mockito.verify(questionManagement).flagQuestion(QUESTION_ID);
+	}
+
+	@Test
+	void listsFlaggedQuestionsWithParentActions() throws Exception {
+		var flagged = question(UUID.randomUUID(), "Question à vérifier.", QuestionStatus.FLAGGED);
+		when(questionManagement.findFlaggedQuestions()).thenReturn(List.of(flagged));
+
+		mockMvc.perform(get("/revision/questions/flagged"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("revision-flagged-questions"))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Question à vérifier.")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Réactiver")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Désactiver")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Supprimer")));
+	}
+
+	@Test
+	void parentActionsRedirectToTheFlaggedQuestionList() throws Exception {
+		mockMvc.perform(post("/revision/questions/{questionId}/reactivate", QUESTION_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+				.redirectedUrl("/revision/questions/flagged"));
+		mockMvc.perform(post("/revision/questions/{questionId}/disable", QUESTION_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+				.redirectedUrl("/revision/questions/flagged"));
+		mockMvc.perform(post("/revision/questions/{questionId}/delete", QUESTION_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+				.redirectedUrl("/revision/questions/flagged"));
+		org.mockito.Mockito.verify(questionManagement).reactivateQuestion(QUESTION_ID);
+		org.mockito.Mockito.verify(questionManagement).disableQuestion(QUESTION_ID);
+		org.mockito.Mockito.verify(questionManagement).deleteQuestion(QUESTION_ID);
+	}
+
+	@Test
+	void displaysQuestionAttemptHistory() throws Exception {
+		var question = question(UUID.randomUUID());
+		when(questionQuery.findQuestion(question.id())).thenReturn(java.util.Optional.of(question));
+		when(questionQuery.findHistory(question.id())).thenReturn(List.of(new QuestionAttempt(
+			SESSION_ID, Instant.parse("2026-12-18T12:00:00Z"), false)));
+
+		mockMvc.perform(get("/revision/questions/{questionId}/history", question.id()))
+			.andExpect(status().isOk())
+			.andExpect(view().name("revision-question-history"))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Historique de la question")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString(" — Faux")));
+	}
 
 	@Test
 	void doesNotShowTheCorrectionBeforeTheStudentAnswers() throws Exception {
@@ -217,9 +301,13 @@ class RevisionControllerTests {
 	}
 
 	private static MultipleChoiceQuestion question(UUID questionId, String prompt) {
+		return question(questionId, prompt, QuestionStatus.ACTIVE);
+	}
+
+	private static MultipleChoiceQuestion question(UUID questionId, String prompt, QuestionStatus status) {
 		return new MultipleChoiceQuestion(
 			questionId, Subject.MATHEMATICS, "Fractions", SHEET_ID, "keyConcepts/0",
-			QuestionStatus.ACTIVE, Instant.parse("2026-12-06T12:00:00Z"), prompt,
+			status, Instant.parse("2026-12-06T12:00:00Z"), prompt,
 			List.of(new AnswerOption("A", true), new AnswerOption("B", false), new AnswerOption("C", false)));
 	}
 

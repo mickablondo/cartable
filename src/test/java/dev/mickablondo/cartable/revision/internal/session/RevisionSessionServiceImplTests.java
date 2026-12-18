@@ -2,6 +2,7 @@ package dev.mickablondo.cartable.revision.internal.session;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -63,6 +64,7 @@ class RevisionSessionServiceImplTests {
 		sessionRepository = mock(RevisionSessionRepository.class);
 		service = new RevisionSessionServiceImpl(
 			questionQueryService, sheetQueryService, questionRepository, sessionRepository, 10);
+		when(questionRepository.findAttemptSummary(anyList())).thenReturn(Map.of());
 	}
 
 	@Test

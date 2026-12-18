@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Historique de la question — Cartable</title>
+    <style>
+        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 46rem; padding: 1rem; }
+        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/revision">Retour à la révision</a></p>
+    <h1>Historique de la question</h1>
+    <p th:text="${question.prompt}"></p>
+    <p><strong>Réponse attendue :</strong> <span th:text="${question.expectedAnswer}"></span></p>
+    <p th:if="${#lists.isEmpty(attempts)}">Aucune tentative corrigée pour le moment.</p>
+    <ol th:unless="${#lists.isEmpty(attempts)}">
+        <li th:each="attempt : ${attempts}">
+            <time th:datetime="${attempt.attempt.answeredAt}" th:text="${attempt.formattedDate}"></time>
+            <span th:text="${attempt.attempt.correct ? ' — Juste' : ' — Faux'}"></span>
+        </li>
+    </ol>
+</main>
+</body>
+</html>
