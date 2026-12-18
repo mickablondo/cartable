@@ -183,3 +183,9 @@ docker compose exec ollama ollama pull bge-m3
 - Les réponses et l'ordre des questions sont persistés par Flyway dans le module `revision`. Une séance en cours peut être reprise après redémarrage.
 - Les QCM et les vrai/faux sont corrigés automatiquement depuis la question enregistrée. Pour une réponse courte, l'élève voit la réponse attendue et s'autoévalue. La séance affiche le score final, les questions ratées et les liens vers leurs fiches.
 - Les tests unitaires couvrent la sélection, la validation des réponses et l'autoévaluation sans appel à un modèle d'IA.
+
+#### v4.4 — Pages de révision
+- Une fiche `VERIFIED` affiche l'action de génération, le nombre de questions disponibles et un lien de lancement qui préremplit la matière et le thème.
+- La séance présente une seule question à la fois. Après la réponse, sa correction est affichée séparément avant de permettre de passer à la question suivante.
+- Le résultat final présente le score et les questions ratées, avec la possibilité de démarrer une nouvelle séance limitée à ces questions.
+- Les pages de révision sont adaptées aux écrans mobiles et testées avec des contrôleurs MVC ; le module `web` utilise uniquement les API publiques des modules.

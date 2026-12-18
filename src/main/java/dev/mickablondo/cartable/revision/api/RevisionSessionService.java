@@ -14,6 +14,8 @@ public interface RevisionSessionService {
 
 	List<RevisionSession> findInProgressSessions();
 
+	RevisionSession repeatMissedQuestions(UUID sessionId);
+
 	RevisionSession submitAnswer(UUID sessionId, int position, String answer);
 
 	RevisionSession submitSelfAssessment(UUID sessionId, int position, boolean correct);

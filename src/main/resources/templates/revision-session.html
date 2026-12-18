@@ -2,7 +2,19 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Séance de révision — Cartable</title>
+    <style>
+        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 52rem; padding: 1rem; }
+        main { width: 100%; }
+        section { margin-block: 1.5rem; }
+        button, input, textarea { font: inherit; }
+        button { min-height: 2.75rem; margin: 0.35rem 0.35rem 0.35rem 0; padding: 0.45rem 0.9rem; }
+        label { display: block; margin-block: 0.6rem; }
+        textarea { box-sizing: border-box; min-height: 7rem; width: 100%; }
+        fieldset { border-radius: 0.35rem; margin-block: 1rem; }
+        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
+    </style>
 </head>
 <body>
 <main>
@@ -28,19 +40,31 @@
                 <a th:href="@{/sheets/{sheetId}(sheetId=${question.sourceSheetId})}">Ouvrir la fiche source</a>
             </li>
         </ol>
+        <form th:if="${!#lists.isEmpty(missedQuestions)}"
+              th:action="@{/revision/sessions/{sessionId}/repeat-missed(sessionId=${revisionSession.id})}"
+              method="post">
+            <button type="submit">Refaire les questions ratées</button>
+        </form>
     </section>
 
-    <section th:if="${revisionSession.status.name() == 'IN_PROGRESS' and lastAnsweredQuestion != null}"
+    <section th:if="${correctionQuestion != null}"
              aria-labelledby="correction-title">
-        <h2 id="correction-title">Correction de la question précédente</h2>
-        <p th:text="${lastAnsweredQuestion.prompt}"></p>
-        <p th:text="${'Votre réponse : ' + lastAnsweredQuestion.item.answer}"></p>
-        <p th:text="${'Réponse attendue : ' + lastAnsweredQuestion.expectedAnswer}"></p>
-        <p th:text="${lastAnsweredQuestion.item.explanation}"></p>
-        <a th:href="@{/sheets/{sheetId}(sheetId=${lastAnsweredQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
+        <h2 id="correction-title">Correction</h2>
+        <p th:text="${correctionQuestion.prompt}"></p>
+        <p th:text="${'Votre réponse : ' + correctionQuestion.item.answer}"></p>
+        <p th:text="${correctionQuestion.item.correct ? 'Bonne réponse.' : 'Réponse incorrecte.'}"
+           th:attr="role=${correctionQuestion.item.correct ? 'status' : 'alert'}"></p>
+        <p th:text="${'Réponse attendue : ' + correctionQuestion.expectedAnswer}"></p>
+        <p th:text="${correctionQuestion.item.explanation}"></p>
+        <a th:href="@{/sheets/{sheetId}(sheetId=${correctionQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
+        <form th:action="@{/revision/sessions/{sessionId}(sessionId=${revisionSession.id})}" method="get">
+            <input type="hidden" name="question" th:value="${nextQuestionPosition}">
+            <button type="submit">Question suivante</button>
+        </form>
     </section>
 
-    <section th:if="${currentQuestion != null}" aria-labelledby="question-title">
+    <section th:if="${currentQuestion != null and !currentQuestion.item.awaitsSelfAssessment()}"
+             aria-labelledby="question-title">
         <h2 id="question-title"
             th:text="${'Question ' + currentQuestion.item.position + ' / ' + revisionSession.questions.size()}"></h2>
         <p th:text="${currentQuestion.prompt}"></p>
@@ -66,26 +90,22 @@
             <button type="submit">Valider ma réponse</button>
         </form>
 
-        <div th:if="${currentQuestion.item.awaitsSelfAssessment()}">
-            <p th:text="${'Votre réponse : ' + currentQuestion.item.answer}"></p>
-            <p th:text="${'Réponse attendue : ' + currentQuestion.expectedAnswer}"></p>
-            <p th:text="${currentQuestion.item.explanation}"></p>
-            <a th:href="@{/sheets/{sheetId}(sheetId=${currentQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
-            <form th:action="@{/revision/sessions/{sessionId}/answers/{position}/assessment
-                    (sessionId=${revisionSession.id},position=${currentQuestion.item.position})}"
-                  method="post">
-                <button type="submit" name="correct" value="true">J’avais juste</button>
-                <button type="submit" name="correct" value="false">Je m’étais trompé</button>
-            </form>
-        </div>
+    </section>
 
-        <div th:if="${currentQuestion.item.answer != null and !currentQuestion.item.awaitsSelfAssessment()}">
-            <p th:text="${currentQuestion.item.correct ? 'Bonne réponse.' : 'Réponse incorrecte.'}"
-               th:attr="role=${currentQuestion.item.correct ? 'status' : 'alert'}"></p>
-            <p th:text="${'Réponse attendue : ' + currentQuestion.expectedAnswer}"></p>
-            <p th:text="${currentQuestion.item.explanation}"></p>
-            <a th:href="@{/sheets/{sheetId}(sheetId=${currentQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
-        </div>
+    <section th:if="${currentQuestion != null and currentQuestion.item.awaitsSelfAssessment()}"
+             aria-labelledby="self-assessment-title">
+        <h2 id="self-assessment-title">Correction de votre réponse</h2>
+        <p th:text="${currentQuestion.prompt}"></p>
+        <p th:text="${'Votre réponse : ' + currentQuestion.item.answer}"></p>
+        <p th:text="${'Réponse attendue : ' + currentQuestion.expectedAnswer}"></p>
+        <p th:text="${currentQuestion.item.explanation}"></p>
+        <a th:href="@{/sheets/{sheetId}(sheetId=${currentQuestion.sourceSheetId})}">Ouvrir la fiche source</a>
+        <form th:action="@{/revision/sessions/{sessionId}/answers/{position}/assessment
+                (sessionId=${revisionSession.id},position=${currentQuestion.item.position})}"
+              method="post">
+            <button type="submit" name="correct" value="true">J’avais juste</button>
+            <button type="submit" name="correct" value="false">Je m’étais trompé</button>
+        </form>
     </section>
 </main>
 </body>
