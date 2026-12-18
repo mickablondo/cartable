@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<button th:fragment="button(text, variant, buttonType)"
+        th:type="${buttonType}"
+        th:classappend="${variant == 'secondary' ? 'secondary' : (variant == 'danger' ? 'button-danger' : '')}"
+        th:text="${text}">Action</button>
+
+<label th:fragment="fieldLabel(text, fieldId)" th:for="${fieldId}" th:text="${text}">Libellé</label>
+
+<p th:fragment="fieldError(text)" class="field-error" role="alert" th:text="${text}">Erreur de saisie</p>
+
+<div th:fragment="selectField(label, fieldId, fieldName, options, selected, placeholder, required)">
+    <label th:for="${fieldId}" th:text="${label}">Choisir</label>
+    <select th:id="${fieldId}" th:name="${fieldName}" th:required="${required}">
+        <option value="" th:selected="${selected == null or selected == ''}"
+                th:disabled="${required}" th:text="${placeholder}">Choisir une option</option>
+        <option th:each="option : ${options}"
+                th:value="${option.value}"
+                th:selected="${selected != null and option.value == selected}"
+                th:text="${option.label}"></option>
+    </select>
+</div>
+
+<p th:fragment="message(text, tone)"
+   th:class="'message message-' + ${tone}"
+   th:role="${tone == 'error' or tone == 'warning' ? 'alert' : 'status'}"
+   th:aria-live="${tone == 'error' ? 'assertive' : 'polite'}"
+   th:text="${text}">Message</p>
+
+<span th:fragment="badge(text, tone)"
+      th:class="'status-badge status-' + ${tone}"
+      th:text="${text}">Statut</span>
+
+<article th:fragment="card(title, description, href, linkLabel)" class="action-card">
+    <header><h2 th:text="${title}">Titre</h2></header>
+    <p th:text="${description}">Description</p>
+    <a th:href="${href}" role="button" th:text="${linkLabel}">Ouvrir</a>
+</article>
+
+<p th:fragment="waiting(text)" class="waiting-indicator" role="status" aria-live="polite">
+    <progress aria-label="Traitement en cours"></progress>
+    <span th:text="${text}">Traitement en cours</span>
+</p>
+</body>
+</html>

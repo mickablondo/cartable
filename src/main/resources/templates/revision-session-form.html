@@ -1,32 +1,28 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Séance de révision — Cartable</title>
-    <style>
-        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 46rem; padding: 1rem; }
-        label { display: block; margin-top: 1rem; }
-        input, select, button { box-sizing: border-box; font: inherit; max-width: 100%; }
-        select, input[type="text"], input[type="number"] { min-height: 2.75rem; width: 100%; }
-        button { min-height: 2.75rem; margin-top: 1rem; padding: 0.45rem 0.9rem; }
-        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
-    </style>
+    <th:block th:replace="~{fragments/layout :: head('Séance de révision')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <p><a href="/">Retour à l’accueil</a></p>
     <h1>Démarrer une séance de révision</h1>
     <p><a href="/revision/questions/flagged">
         Questions signalées (<span th:text="${flaggedQuestionCount}"></span>)
     </a></p>
-    <p th:if="${formError}" th:text="${formError}" role="alert"></p>
-    <p th:if="${noQuestionsAvailable and sourceSheetId != null}" role="status">
-        Cette fiche n’a pas encore de question disponible.
-        <a th:href="@{/sheets/{sheetId}(sheetId=${sourceSheetId})}">
-            Retourner à la fiche pour générer des questions
-        </a>
-    </p>
+    <div th:if="${formError}">
+        <p th:replace="~{fragments/components :: message(${formError}, 'error')}"></p>
+    </div>
+    <div th:if="${noQuestionsAvailable and sourceSheetId != null}">
+        <p class="message message-warning" role="status">
+            Cette fiche n’a pas encore de question disponible.
+            <a th:href="@{/sheets/{sheetId}(sheetId=${sourceSheetId})}">
+                Retourner à la fiche pour générer des questions
+            </a>
+        </p>
+    </div>
     <section th:unless="${#lists.isEmpty(inProgressSessions)}" aria-labelledby="resume-title">
         <h2 id="resume-title">Reprendre une séance en cours</h2>
         <ul>
@@ -42,14 +38,8 @@
     </section>
     <form method="post" action="/revision/sessions">
         <input type="hidden" name="sourceSheetId" th:value="${sourceSheetId}">
-        <label for="subject">Matière</label>
-        <select id="subject" name="subject" required>
-            <option value="" th:selected="${selectedSubject == null}" disabled>Choisir une matière</option>
-            <option th:each="option : ${subjects}"
-                    th:value="${option.value}"
-                    th:selected="${option.value == selectedSubject}"
-                    th:text="${option.label}"></option>
-        </select>
+        <div th:replace="~{fragments/components :: selectField(
+            'Matière', 'subject', 'subject', ${subjects}, ${selectedSubject}, 'Choisir une matière', true)}"></div>
 
         <label for="theme">Thème (facultatif)</label>
         <input id="theme" name="theme" type="text" th:value="${selectedTheme}">
@@ -58,8 +48,10 @@
         <input id="question-count" name="questionCount" type="number" min="1"
                th:value="${selectedQuestionCount}" required>
 
-        <button type="submit">Démarrer la révision</button>
+        <button th:replace="~{fragments/components :: button(
+            'Démarrer la révision', 'primary', 'submit')}"></button>
     </form>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

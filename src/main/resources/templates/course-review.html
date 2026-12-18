@@ -1,44 +1,52 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Relire un cours — Cartable</title>
+    <th:block th:replace="~{fragments/layout :: head('Relire un cours')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <h1>Relire le texte du cours</h1>
     <p>Vérifiez et corrigez chaque page. Rien ne sera indexé avant validation.</p>
-    <p th:if="${reviewError}" th:text="${reviewError}" role="alert"></p>
-    <p th:if="${reviewSuccess}" th:text="${reviewSuccess}" role="status"></p>
+    <div th:if="${reviewError}">
+        <p th:replace="~{fragments/components :: message(${reviewError}, 'error')}"></p>
+    </div>
+    <div th:if="${reviewSuccess}">
+        <p th:replace="~{fragments/components :: message(${reviewSuccess}, 'success')}"></p>
+    </div>
 
-    <table>
-        <tbody>
-        <tr th:each="page : ${pages}">
-            <td>
+    <figure class="review-pages">
+        <table>
+            <tbody>
+            <tr th:each="page : ${pages}">
+                <td>
                 <h2 th:text="${'Page ' + page.pageNumber + ' — ' + page.fileName}"></h2>
                 <img th:src="@{/courses/{courseId}/pages/{pageNumber}/image(courseId=${courseId}, pageNumber=${page.pageNumber})}"
-                     th:alt="${'Image de la page ' + page.pageNumber}" width="500">
-            </td>
-            <td>
+                     th:alt="${'Aperçu du document, page ' + page.pageNumber}" class="review-page-image">
+                </td>
+                <td>
                 <form method="post"
                       th:action="@{/courses/{courseId}/pages/{pageNumber}(courseId=${courseId}, pageNumber=${page.pageNumber})}">
                     <label th:for="${'page-text-' + page.pageNumber}">Texte transcrit</label>
                     <textarea th:id="${'page-text-' + page.pageNumber}"
                               name="text"
                               rows="16"
-                              cols="60"
                               th:text="${page.extractedText}"></textarea>
-                    <button type="submit">Valider le texte</button>
+                    <button th:replace="~{fragments/components :: button('Valider le texte', 'primary', 'submit')}"></button>
                 </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </figure>
 
     <form method="post" th:action="@{/courses/{courseId}/validate(courseId=${courseId})}">
-        <button type="submit">Valider toutes les pages et lancer l'indexation</button>
+        <button th:replace="~{fragments/components :: button(
+            'Valider toutes les pages et lancer l’indexation', 'primary', 'submit')}"></button>
     </form>
     <p><a href="/">Retour à l'accueil</a></p>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

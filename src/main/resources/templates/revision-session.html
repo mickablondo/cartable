@@ -1,31 +1,24 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Séance de révision — Cartable</title>
-    <style>
-        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 52rem; padding: 1rem; }
-        main { width: 100%; }
-        section { margin-block: 1.5rem; }
-        button, input, textarea { font: inherit; }
-        button { min-height: 2.75rem; margin: 0.35rem 0.35rem 0.35rem 0; padding: 0.45rem 0.9rem; }
-        label { display: block; margin-block: 0.6rem; }
-        textarea { box-sizing: border-box; min-height: 7rem; width: 100%; }
-        fieldset { border-radius: 0.35rem; margin-block: 1rem; }
-        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
-    </style>
+    <th:block th:replace="~{fragments/layout :: head('Séance de révision')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <p><a href="/">Retour à l’accueil</a></p>
     <h1>Séance de révision</h1>
     <p><strong>Matière :</strong> <span th:text="${subjectLabel}"></span></p>
     <p><strong>Thème :</strong> <span th:text="${revisionSession.theme == null ? 'Tous les thèmes' : revisionSession.theme}"></span></p>
     <p th:if="${shorterThanRequested}" role="status"
        th:text="${availabilityMessage}"></p>
-    <p th:if="${formError}" th:text="${formError}" role="alert"></p>
-    <p th:if="${questionMessage}" th:text="${questionMessage}" role="status"></p>
+    <div th:if="${formError}">
+        <p th:replace="~{fragments/components :: message(${formError}, 'error')}"></p>
+    </div>
+    <div th:if="${questionMessage}">
+        <p th:replace="~{fragments/components :: message(${questionMessage}, 'success')}"></p>
+    </div>
 
     <section th:if="${revisionSession.status.name() == 'COMPLETED'}" aria-labelledby="result-title">
         <h2 id="result-title">Résultat</h2>
@@ -43,14 +36,15 @@
                     (questionId=${question.item.question.id})}">Voir l’historique</a>
                 <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
                     (sessionId=${revisionSession.id},questionId=${question.item.question.id})}" method="post">
-                    <button type="submit">Signaler une erreur</button>
+                    <button class="secondary" type="submit">Signaler une erreur</button>
                 </form>
             </li>
         </ol>
         <form th:if="${!#lists.isEmpty(missedQuestions)}"
               th:action="@{/revision/sessions/{sessionId}/repeat-missed(sessionId=${revisionSession.id})}"
               method="post">
-            <button type="submit">Refaire les questions ratées</button>
+            <button th:replace="~{fragments/components :: button(
+                'Refaire les questions ratées', 'primary', 'submit')}"></button>
         </form>
     </section>
 
@@ -68,11 +62,12 @@
             (questionId=${correctionQuestion.item.question.id})}">Voir l’historique</a>
         <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
             (sessionId=${revisionSession.id},questionId=${correctionQuestion.item.question.id})}" method="post">
-            <button type="submit">Signaler une erreur</button>
+            <button class="secondary" type="submit">Signaler une erreur</button>
         </form>
         <form th:action="@{/revision/sessions/{sessionId}(sessionId=${revisionSession.id})}" method="get">
             <input type="hidden" name="question" th:value="${nextQuestionPosition}">
-            <button type="submit">Question suivante</button>
+            <button th:replace="~{fragments/components :: button(
+                'Question suivante', 'primary', 'submit')}"></button>
         </form>
     </section>
 
@@ -100,13 +95,14 @@
             </fieldset>
             <label th:if="${currentQuestion.shortAnswer}" for="short-answer">Votre réponse</label>
             <textarea th:if="${currentQuestion.shortAnswer}" id="short-answer" name="answer" required></textarea>
-            <button type="submit">Valider ma réponse</button>
+            <button th:replace="~{fragments/components :: button(
+                'Valider ma réponse', 'primary', 'submit')}"></button>
         </form>
         <a th:href="@{/revision/questions/{questionId}/history
             (questionId=${currentQuestion.item.question.id})}">Voir l’historique</a>
         <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
             (sessionId=${revisionSession.id},questionId=${currentQuestion.item.question.id})}" method="post">
-            <button type="submit">Signaler une erreur</button>
+            <button class="secondary" type="submit">Signaler une erreur</button>
         </form>
 
     </section>
@@ -123,15 +119,16 @@
             (questionId=${currentQuestion.item.question.id})}">Voir l’historique</a>
         <form th:action="@{/revision/sessions/{sessionId}/questions/{questionId}/flag
             (sessionId=${revisionSession.id},questionId=${currentQuestion.item.question.id})}" method="post">
-            <button type="submit">Signaler une erreur</button>
+            <button class="secondary" type="submit">Signaler une erreur</button>
         </form>
         <form th:action="@{/revision/sessions/{sessionId}/answers/{position}/assessment
                 (sessionId=${revisionSession.id},position=${currentQuestion.item.position})}"
               method="post">
-            <button type="submit" name="correct" value="true">J’avais juste</button>
-            <button type="submit" name="correct" value="false">Je m’étais trompé</button>
+            <button type="submit" name="correct" value="true" class="secondary">J’avais juste</button>
+            <button type="submit" name="correct" value="false" class="secondary">Je m’étais trompé</button>
         </form>
     </section>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

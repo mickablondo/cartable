@@ -1,36 +1,30 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Demander une fiche — Cartable</title>
+    <th:block th:replace="~{fragments/layout :: head('Demander une fiche')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <h1>Demander une fiche de révision</h1>
     <p><a href="/">Retour à l’accueil</a></p>
-    <p th:if="${formError}" th:text="${formError}" role="alert"></p>
+    <div th:if="${formError}">
+        <p th:replace="~{fragments/components :: message(${formError}, 'error')}"></p>
+    </div>
     <form method="post" action="/sheets">
-        <label for="sheet-subject">Matière</label>
-        <select id="sheet-subject" name="subject" required>
-            <option value="" selected disabled>Choisir une matière</option>
-            <option th:each="option : ${subjects}"
-                    th:value="${option.value}"
-                    th:text="${option.label}"></option>
-        </select>
+        <div th:replace="~{fragments/components :: selectField(
+            'Matière', 'sheet-subject', 'subject', ${subjects}, null, 'Choisir une matière', true)}"></div>
 
-        <label for="sheet-type">Type de fiche</label>
-        <select id="sheet-type" name="sheetType">
-            <option value="" selected>Type par défaut</option>
-            <option th:each="option : ${sheetTypes}"
-                    th:value="${option.value}"
-                    th:text="${option.label}"></option>
-        </select>
+        <div th:replace="~{fragments/components :: selectField(
+            'Type de fiche', 'sheet-type', 'sheetType', ${sheetTypes}, null, 'Type par défaut', false)}"></div>
 
         <label for="sheet-theme">Thème</label>
         <input id="sheet-theme" type="text" name="theme" required maxlength="200">
 
-        <button type="submit">Générer la fiche</button>
+        <button th:replace="~{fragments/components :: button('Générer la fiche', 'primary', 'submit')}"></button>
     </form>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

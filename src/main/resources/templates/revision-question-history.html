@@ -1,16 +1,12 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Historique de la question — Cartable</title>
-    <style>
-        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 46rem; padding: 1rem; }
-        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
-    </style>
+    <th:block th:replace="~{fragments/layout :: head('Historique de la question')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <p><a href="/revision">Retour à la révision</a></p>
     <h1>Historique de la question</h1>
     <p th:text="${question.prompt}"></p>
@@ -23,5 +19,6 @@
         </li>
     </ol>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

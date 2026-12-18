@@ -1,23 +1,20 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Questions signalées — Cartable</title>
-    <style>
-        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 52rem; padding: 1rem; }
-        article { border: 1px solid #bbb; border-radius: 0.4rem; margin-block: 1rem; padding: 1rem; }
-        button { font: inherit; min-height: 2.75rem; margin: 0.35rem 0.35rem 0.35rem 0; padding: 0.45rem 0.9rem; }
-        form { display: inline-block; }
-        @media (max-width: 40rem) { body { padding: 0.75rem; } h1 { font-size: 1.6rem; } }
-    </style>
+    <th:block th:replace="~{fragments/layout :: head('Questions signalées')}"></th:block>
 </head>
 <body>
-<main>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
     <p><a href="/revision">Retour à la révision</a></p>
     <h1>Questions signalées</h1>
-    <p th:if="${managementMessage}" th:text="${managementMessage}" role="status"></p>
-    <p th:if="${formError}" th:text="${formError}" role="alert"></p>
+    <div th:if="${managementMessage}">
+        <p th:replace="~{fragments/components :: message(${managementMessage}, 'success')}"></p>
+    </div>
+    <div th:if="${formError}">
+        <p th:replace="~{fragments/components :: message(${formError}, 'error')}"></p>
+    </div>
     <p th:if="${#lists.isEmpty(flaggedQuestions)}">Aucune question signalée.</p>
     <article th:each="question : ${flaggedQuestions}">
         <h2 th:text="${question.prompt}"></h2>
@@ -29,17 +26,18 @@
             (questionId=${question.question.id})}">Voir l’historique</a>
         <form th:action="@{/revision/questions/{questionId}/reactivate
             (questionId=${question.question.id})}" method="post">
-            <button type="submit">Réactiver</button>
+            <button th:replace="~{fragments/components :: button('Réactiver', 'primary', 'submit')}"></button>
         </form>
         <form th:action="@{/revision/questions/{questionId}/disable
             (questionId=${question.question.id})}" method="post">
-            <button type="submit">Désactiver</button>
+            <button th:replace="~{fragments/components :: button('Désactiver', 'secondary', 'submit')}"></button>
         </form>
         <form th:action="@{/revision/questions/{questionId}/delete
             (questionId=${question.question.id})}" method="post">
-            <button type="submit">Supprimer</button>
+            <button th:replace="~{fragments/components :: button('Supprimer', 'danger', 'submit')}"></button>
         </form>
     </article>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
