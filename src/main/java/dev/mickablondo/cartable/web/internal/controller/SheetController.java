@@ -1,9 +1,18 @@
 package dev.mickablondo.cartable.web.internal.controller;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.revision.api.QuestionGenerationException;
+import dev.mickablondo.cartable.revision.api.QuestionGenerationService;
+import dev.mickablondo.cartable.revision.api.QuestionQueryService;
+import dev.mickablondo.cartable.revision.model.MultipleChoiceQuestion;
+import dev.mickablondo.cartable.revision.model.Question;
+import dev.mickablondo.cartable.revision.model.QuestionGenerationResult;
+import dev.mickablondo.cartable.revision.model.ShortAnswerQuestion;
+import dev.mickablondo.cartable.revision.model.TrueFalseQuestion;
 import dev.mickablondo.cartable.sheet.model.GenericSheet;
 import dev.mickablondo.cartable.sheet.model.FrenchGrammarSheet;
 import dev.mickablondo.cartable.sheet.model.FrenchMethodSheet;
@@ -21,6 +30,8 @@ import dev.mickablondo.cartable.sheet.model.SheetStatus;
 import dev.mickablondo.cartable.sheet.api.SheetVerificationService;
 import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
+import dev.mickablondo.cartable.web.internal.view.QuestionView;
+import dev.mickablondo.cartable.web.internal.view.QuestionOptionView;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -43,16 +54,22 @@ class SheetController {
 	private final SheetQueryService sheetQueryService;
 	private final SheetVerificationService sheetVerificationService;
 	private final SheetMarkdownExportService sheetMarkdownExportService;
+	private final QuestionGenerationService questionGenerationService;
+	private final QuestionQueryService questionQueryService;
 
 	SheetController(
 			SheetGenerationService sheetGenerationService,
 			SheetQueryService sheetQueryService,
 			SheetVerificationService sheetVerificationService,
-			SheetMarkdownExportService sheetMarkdownExportService) {
+			SheetMarkdownExportService sheetMarkdownExportService,
+			QuestionGenerationService questionGenerationService,
+			QuestionQueryService questionQueryService) {
 		this.sheetGenerationService = sheetGenerationService;
 		this.sheetQueryService = sheetQueryService;
 		this.sheetVerificationService = sheetVerificationService;
 		this.sheetMarkdownExportService = sheetMarkdownExportService;
+		this.questionGenerationService = questionGenerationService;
+		this.questionQueryService = questionQueryService;
 	}
 
 	@GetMapping("/sheets/new")
@@ -153,6 +170,10 @@ class SheetController {
 					|| !technologySheet.operatingPrinciple().isEmpty())));
 		model.addAttribute("subjectLabel", SubjectOptions.label(sheet.subject()));
 		model.addAttribute("needsVerification", sheet.status() == SheetStatus.TO_VERIFY);
+		model.addAttribute("canGenerateQuestions", sheet.status() == SheetStatus.VERIFIED);
+		model.addAttribute("revisionQuestions", questionQueryService.findAvailableForSheet(sheetId).stream()
+			.map(SheetController::toQuestionView)
+			.toList());
 		return "sheet-detail";
 	}
 
@@ -160,6 +181,32 @@ class SheetController {
 	String verify(@PathVariable UUID sheetId) {
 		findSheet(sheetId);
 		sheetVerificationService.verify(sheetId);
+		return "redirect:/sheets/" + sheetId;
+	}
+
+	@PostMapping("/sheets/{sheetId}/questions/generate")
+	String generateQuestions(@PathVariable UUID sheetId, RedirectAttributes redirectAttributes) {
+		findSheet(sheetId);
+		try {
+			QuestionGenerationResult result = questionGenerationService.generateForSheet(sheetId);
+			if (result.alreadyGenerated()) {
+				redirectAttributes.addFlashAttribute(
+					"questionGenerationMessage", "Des questions existent déjà pour cette fiche ; aucune nouvelle "
+						+ "génération n'a été effectuée.");
+			}
+			else {
+				redirectAttributes.addFlashAttribute(
+					"questionGenerationMessage",
+					result.questions().size() + " question(s) créée(s), "
+						+ result.rejectedQuestions().size() + " rejetée(s).");
+			}
+			if (!result.rejectedQuestions().isEmpty()) {
+				redirectAttributes.addFlashAttribute("rejectedQuestions", result.rejectedQuestions());
+			}
+		}
+		catch (QuestionGenerationException exception) {
+			redirectAttributes.addFlashAttribute("questionGenerationMessage", exception.getMessage());
+		}
 		return "redirect:/sheets/" + sheetId;
 	}
 
@@ -177,6 +224,23 @@ class SheetController {
 	private Sheet findSheet(UUID sheetId) {
 		return sheetQueryService.findById(sheetId)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fiche introuvable."));
+	}
+
+	private static QuestionView toQuestionView(Question question) {
+		return switch (question) {
+			case MultipleChoiceQuestion value -> new QuestionView(
+				"QCM", value.prompt(), value.sourceReference(),
+				value.options().stream()
+					.map(option -> new QuestionOptionView(option.text(), option.correct()))
+					.toList(),
+				null, null);
+			case TrueFalseQuestion value -> new QuestionView(
+				"Vrai ou faux", value.statement(), value.sourceReference(), List.of(),
+				value.expectedAnswer() ? "Vrai" : "Faux", value.explanation());
+			case ShortAnswerQuestion value -> new QuestionView(
+				"Réponse courte", value.prompt(), value.sourceReference(), List.of(),
+				value.expectedAnswer(), value.explanation());
+		};
 	}
 
 }

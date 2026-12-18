@@ -429,6 +429,36 @@
         </ul>
     </section>
 
+    <section th:if="${questionGenerationMessage}" role="status">
+        <p th:text="${questionGenerationMessage}"></p>
+        <ul th:if="${rejectedQuestions}">
+            <li th:each="rejected : ${rejectedQuestions}">
+                <strong th:text="${rejected.prompt}"></strong> —
+                <span th:text="${rejected.reason}"></span>
+            </li>
+        </ul>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(revisionQuestions)}">
+        <h2>Questions générées à partir du cours</h2>
+        <article th:each="question : ${revisionQuestions}">
+            <h3 th:text="${question.type}"></h3>
+            <p th:text="${question.prompt}"></p>
+            <ul th:if="${!#lists.isEmpty(question.options)}">
+                <li th:each="option : ${question.options}">
+                    <span th:text="${option.text}"></span>
+                    <strong th:if="${option.correct}"> — bonne réponse</strong>
+                </li>
+            </ul>
+            <details>
+                <summary>Voir la réponse et sa justification</summary>
+                <p th:if="${question.expectedAnswer}" th:text="${question.expectedAnswer}"></p>
+                <p th:if="${question.explanation}" th:text="${question.explanation}"></p>
+                <p th:text="${'Élément du cours : ' + question.sourceReference}"></p>
+            </details>
+        </article>
+    </section>
+
     <section>
         <h2>Sources</h2>
         <ul>
@@ -451,6 +481,10 @@
 
     <form th:if="${needsVerification}" method="post" th:action="@{/sheets/{id}/verify(id=${sheet.id})}">
         <button type="submit">Valider</button>
+    </form>
+    <form th:if="${canGenerateQuestions}" method="post"
+          th:action="@{/sheets/{id}/questions/generate(id=${sheet.id})}">
+        <button type="submit">Générer des questions</button>
     </form>
     <form method="get" th:action="@{/sheets/{id}/export(id=${sheet.id})}">
         <button type="submit">Exporter en Markdown</button>

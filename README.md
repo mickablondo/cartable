@@ -33,7 +33,7 @@ Les modules imaginés pour le moment sont :
 - Le package racine de chaque module contient uniquement `package-info.java`. Les contrats et modèles publics sont regroupés sous `api`, `model`, `event` et `exception`, exposés par des interfaces nommées Modulith ; les contrôleurs résident dans `web.internal.controller`.
 - Les implémentations sont regroupées sous `internal` par responsabilité : `course` sépare `importing`, `indexing`, `reading`, `review`, `search` et `event` ; `reference` sépare `importing`, `indexing` et `search`.
 - `sheet` regroupe `Sheet` et ses variantes dans `sheet.model` (même package requis par le type scellé) ; ses éléments métier sont dans `sheet.model` et `sheet.model.<matière>`. Ses implémentations résident dans `internal.generation`, `query`, `export` et `verification`.
-- `revision` contient le modèle scellé des questions et son stockage, sans accès direct aux tables de `sheet`.
+- `revision` contient le modèle scellé des questions, leur stockage et leur génération à partir du seul contenu de cours vérifié, sans accès direct aux tables de `sheet`.
 - Les options de présentation du module web sont isolées dans `web.internal.view`.
 
 ## Fonctionnel
@@ -172,3 +172,7 @@ docker compose exec ollama ollama pull bge-m3
 - Le module `sheet` expose une lecture des éléments issus du cours d'une fiche `VERIFIED`, identifiés par une référence stable comme `keyConcepts/0` ou `variant.definitions/1`. La lecture exclut le complément de connaissances générales.
 - Une fiche invalidée déclenche un événement Modulith qui désactive durablement ses questions. Les questions ne sont proposées qu'après une vérification à la lecture que la fiche est toujours validée et que la référence citée existe.
 - Les tests du modèle et du stockage utilisent des données fixes ; aucun modèle d'IA réel n'est appelé.
+
+### v4.2 - Génération des questions
+- La génération est déclenchée depuis une fiche `VERIFIED`, une seule fiche à la fois. Elle utilise une sortie structurée Spring AI et un prompt français ; les réponses sont vérifiées contre l'élément du cours cité. Une génération déjà effectuée ne crée pas de doublons.
+- Les questions non conformes sont refusées avec leur raison. En mathématiques et en sciences, les calculs et les chiffres absents du cours sont rejetés.
