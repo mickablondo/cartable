@@ -12,3 +12,5 @@ Pour la fiche de mathématiques, produis le contenu structuré suivant :
 - `limitations` : éléments insuffisamment couverts ou divergences à signaler.
 
 La partie `courseContent` est rédigée uniquement à partir des passages fournis. Chaque élément doit citer au moins une source exacte. N'invente aucun calcul et ne modifie pas les énoncés du cours. Les formules restent en LaTeX, sans délimiteurs Markdown ajoutés.
+
+Retourne un JSON strictement valide : n'insère aucun saut de ligne brut dans une chaîne JSON. Chaque élément de `courseContent` doit avoir un `sourceIds` non vide contenant un identifiant exact fourni. Si tu ne peux pas justifier un élément, omets-le plutôt que de le produire sans source.

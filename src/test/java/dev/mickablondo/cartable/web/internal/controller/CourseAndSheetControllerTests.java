@@ -41,6 +41,7 @@ import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
 import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
 import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
@@ -285,6 +286,23 @@ class CourseAndSheetControllerTests {
 	}
 
 	@Test
+	void reportsWhenSheetGenerationRejectsTheModelResponse() throws Exception {
+		String message = "La fiche est refusée : chaque élément doit citer au moins une source.";
+		when(sheetGenerationService.generate("Géométrie", Subject.MATHEMATICS, "MATH"))
+			.thenThrow(new SheetGenerationException(message));
+
+		mockMvc.perform(post("/sheets").param("subject", "MATHEMATICS").param("theme", "Géométrie")
+				.param("sheetType", "MATH"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/sheets/new"))
+			.andExpect(flash().attribute("formError", message));
+
+		mockMvc.perform(get("/sheets/new").flashAttrs(java.util.Map.of("formError", message)))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString(message)));
+	}
+
+	@Test
 	void displaysSheetWithSourcesAndValidationAction() throws Exception {
 		Sheet sheet = sampleSheet();
 		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
@@ -353,7 +371,12 @@ class CourseAndSheetControllerTests {
 			List.of(),
 			List.of(),
 			List.of(),
-			List.of(new MathFormula("Fonction linéaire", "\\(y=ax\\)", "Formule du cours.", List.of("C1"), true)),
+			List.of(new MathFormula(
+				"Cosinus",
+				"\\cos(\\theta) = \\frac{\\text{côté adjacent}}{\\text{hypoténuse}}",
+				"Formule du cours.",
+				List.of("C1"),
+				true)),
 			List.of(),
 			List.of(),
 			List.of(),
@@ -367,7 +390,10 @@ class CourseAndSheetControllerTests {
 		mockMvc.perform(get("/sheets/{id}", sheet.id()))
 			.andExpect(status().isOk())
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fonctions linéaires")))
-			.andExpect(content().string(org.hamcrest.Matchers.containsString("\\(y=ax\\)")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString(
+				"cos(θ) = côté adjacent / hypoténuse")))
+			.andExpect(content().string(org.hamcrest.Matchers.not(
+				org.hamcrest.Matchers.containsString("\\frac"))))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("[formule à vérifier]")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("[C1]")));
 	}

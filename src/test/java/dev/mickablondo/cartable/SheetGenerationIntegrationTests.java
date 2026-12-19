@@ -39,6 +39,7 @@ import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.event.SheetGenerated;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
 import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
 import dev.mickablondo.cartable.sheet.api.SheetQueryService;
@@ -78,6 +79,7 @@ import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,6 +93,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.core.exc.StreamReadException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -426,6 +429,8 @@ class SheetGenerationIntegrationTests {
 		assertTrue(sheet.limitations().stream().anyMatch(value -> value.contains("[formule à vérifier]")));
 		assertTrue(suppliedPrompts.getFirst().contains("Écris chaque formule en LaTeX"));
 		assertTrue(suppliedPrompts.getFirst().contains("N'invente aucun exemple, nombre, calcul, résultat ni contexte"));
+		assertTrue(suppliedPrompts.getFirst().contains("n'insère aucun saut de ligne brut dans une chaîne JSON"));
+		assertTrue(suppliedPrompts.getFirst().contains("Si tu ne peux pas justifier un élément, omets-le"));
 
 		Map<String, Object> stored = jdbcTemplate.queryForMap("""
 			SELECT sheet_type, variant_data -> 'formulas' -> 0 ->> 'latex' AS formula,
@@ -442,7 +447,7 @@ class SheetGenerationIntegrationTests {
 		assertTrue(stored.get("warning").toString().contains("[formule à vérifier]"));
 
 		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
-		assertTrue(markdown.contains("\\(y=2x\\) [formule à vérifier]"));
+		assertTrue(markdown.contains("y=2x [formule à vérifier]"));
 		assertTrue(markdown.contains("Exemple du cours : pour x=3, y=6. [C1]"));
 		assertTrue(markdown.contains("### Méthodes"));
 		assertTrue(markdown.contains("### Théorèmes"));
@@ -464,8 +469,19 @@ class SheetGenerationIntegrationTests {
 		fixMathChatClientResponse(new MathSheetDraft(
 			draft.theme(), content, draft.generalKnowledge(), draft.limitations()));
 
-		assertThrows(IllegalStateException.class,
+		assertThrows(SheetGenerationException.class,
 			() -> sheetGenerationService.generate("Fonctions linéaires", Subject.MATHEMATICS, "MATH"));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+	}
+
+	@Test
+	void reportsMalformedMathResponseAsGenerationFailure() {
+		fixMathChatClientFailure(new StreamReadException("JSON invalide"));
+
+		SheetGenerationException exception = assertThrows(SheetGenerationException.class,
+			() -> sheetGenerationService.generate("Fonctions linéaires", Subject.MATHEMATICS, "MATH"));
+
+		assertTrue(exception.getMessage().contains("réponse structurée invalide"));
 		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
 	}
 
@@ -478,7 +494,7 @@ class SheetGenerationIntegrationTests {
 			List.of(new SheetGeneralKnowledgeDraft("Une autre formule : $y=mx+b$.", List.of())),
 			draft.limitations()));
 
-		IllegalStateException exception = assertThrows(IllegalStateException.class,
+		SheetGenerationException exception = assertThrows(SheetGenerationException.class,
 			() -> sheetGenerationService.generate("Fonctions linéaires", Subject.MATHEMATICS, "MATH"));
 
 		assertTrue(exception.getMessage().contains("toute formule du complément"));
@@ -486,7 +502,7 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
-	void refusesMathExampleNotCopiedFromCourse() {
+	void omitsMathExampleNotCopiedFromCourseWithoutRejectingTheSheet() {
 		MathSheetDraft draft = validMathDraft();
 		MathCourseContent content = new MathCourseContent(
 			draft.courseContent().keyConcepts(),
@@ -500,11 +516,14 @@ class SheetGenerationIntegrationTests {
 		fixMathChatClientResponse(new MathSheetDraft(
 			draft.theme(), content, draft.generalKnowledge(), draft.limitations()));
 
-		IllegalStateException exception = assertThrows(IllegalStateException.class,
-			() -> sheetGenerationService.generate("Fonctions linéaires", Subject.MATHEMATICS, "MATH"));
+		MathSheet sheet = (MathSheet) sheetGenerationService.generate(
+			"Fonctions linéaires", Subject.MATHEMATICS, "MATH");
 
-		assertTrue(exception.getMessage().contains("l'exemple doit être recopié exactement"));
-		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+		assertTrue(sheet.examples().isEmpty());
+		assertTrue(sheet.limitations().stream().anyMatch(value -> value.contains("exemples proposés")
+			&& value.contains("ont été omis")));
+		assertFalse(sheet.sources().isEmpty());
+		assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
 	}
 
 	@Test
@@ -1025,6 +1044,14 @@ class SheetGenerationIntegrationTests {
 	}
 
 	private void fixMathChatClientResponse(MathSheetDraft response) {
+		fixMathChatClient(call -> when(call.entity(MathSheetDraft.class)).thenReturn(response));
+	}
+
+	private void fixMathChatClientFailure(StreamReadException exception) {
+		fixMathChatClient(call -> when(call.entity(MathSheetDraft.class)).thenThrow(exception));
+	}
+
+	private void fixMathChatClient(Consumer<ChatClient.CallResponseSpec> responseStub) {
 		ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
 		ChatClient.CallResponseSpec call = mock(ChatClient.CallResponseSpec.class);
 		PromptSystemSpec systemSpec = mock(PromptSystemSpec.class);
@@ -1034,6 +1061,14 @@ class SheetGenerationIntegrationTests {
 		}).when(systemSpec).text(anyString());
 		when(systemSpec.param(anyString(), any())).thenReturn(systemSpec);
 		when(chatClient.prompt()).thenReturn(request);
+		when(request.options(any())).thenAnswer(invocation -> {
+			OllamaChatOptions options = invocation
+				.getArgument(0, OllamaChatOptions.Builder.class)
+				.build();
+			assertEquals("json", options.getFormat());
+			assertEquals(Boolean.FALSE, options.getThinkOption().toJsonValue());
+			return request;
+		});
 		doAnswer(invocation -> {
 			Consumer<PromptSystemSpec> system = invocation.getArgument(0);
 			system.accept(systemSpec);
@@ -1041,7 +1076,7 @@ class SheetGenerationIntegrationTests {
 		}).when(request).system(
 			org.mockito.ArgumentMatchers.<Consumer<PromptSystemSpec>>any());
 		when(request.call()).thenReturn(call);
-		when(call.entity(MathSheetDraft.class)).thenReturn(response);
+		responseStub.accept(call);
 	}
 
 	private void fixFrenchGrammarChatClientResponse(FrenchGrammarSheetDraft response) {

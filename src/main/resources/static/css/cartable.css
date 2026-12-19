@@ -152,6 +152,13 @@ body {
     padding-inline-start: 1.25rem;
 }
 
+.math-expression {
+    display: inline-block;
+    font-size: 1.05em;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
 .sheet-section {
     border: 1px solid var(--cartable-border);
     border-radius: var(--pico-border-radius);

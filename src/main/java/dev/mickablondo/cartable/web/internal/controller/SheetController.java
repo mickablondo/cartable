@@ -24,6 +24,7 @@ import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
 import dev.mickablondo.cartable.sheet.api.SheetQueryService;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
@@ -105,7 +106,7 @@ class SheetController {
 		try {
 			sheet = sheetGenerationService.generate(theme.strip(), subject, sheetType);
 		}
-		catch (NoCoursePassagesFoundException | IllegalArgumentException exception) {
+		catch (NoCoursePassagesFoundException | IllegalArgumentException | SheetGenerationException exception) {
 			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
 			return "redirect:/sheets/new";
 		}

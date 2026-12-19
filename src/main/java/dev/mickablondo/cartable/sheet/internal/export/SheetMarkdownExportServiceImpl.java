@@ -375,10 +375,10 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Formules\n\n");
 		for (MathFormula formula : formulas) {
-			String latex = formula.latex();
-			requiredText(latex);
+			String expression = formula.readableExpression();
+			requiredText(expression);
 			markdown.append("- **").append(requiredText(formula.name())).append("** : ")
-				.append(latex);
+				.append(expression);
 			if (formula.requiresVerification()) {
 				markdown.append(" [formule à vérifier]");
 			}

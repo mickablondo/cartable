@@ -140,7 +140,7 @@
             <ul>
             <li th:each="formula : ${mathSheet.formulas}">
                 <strong th:text="${formula.name}"></strong> :
-                <code th:text="${formula.latex}"></code>
+                <span class="math-expression" th:text="${formula.readableExpression()}"></span>
                 <strong th:if="${formula.requiresVerification}">[formule à vérifier]</strong>
                 <span th:text="${' — ' + formula.explanation}"></span>
                 <a class="source-reference" th:each="sourceId : ${formula.sourceIds}" th:href="'#source-' + ${sourceId}" th:text="${' [' + sourceId + ']'}"></a>

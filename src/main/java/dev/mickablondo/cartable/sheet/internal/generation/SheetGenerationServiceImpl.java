@@ -44,6 +44,7 @@ import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
+import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
 import dev.mickablondo.cartable.sheet.event.SheetGenerated;
 import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
@@ -86,6 +87,7 @@ import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
@@ -93,6 +95,7 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
 import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
@@ -593,58 +596,81 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			Map<String, SheetSource> sourceCatalog,
 			Map<String, String> sourcePassages,
 			List<String> context) {
-		MathSheetDraft draft = chatClient.prompt()
-			.system(system -> system.text(prompt)
-				.param("subject", subjectLabel(subject))
-				.param("theme", theme.strip())
-				.param("passages", String.join("\n\n", context)))
-			.call()
-			.entity(MathSheetDraft.class);
-		if (draft == null) {
-			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		MathSheetDraft draft;
+		try {
+			draft = chatClient.prompt()
+				.options(OllamaChatOptions.builder().format("json").disableThinking())
+				.system(system -> system.text(prompt)
+					.param("subject", subjectLabel(subject))
+					.param("theme", theme.strip())
+					.param("passages", String.join("\n\n", context)))
+				.call()
+				.entity(MathSheetDraft.class);
 		}
-
-		MathCourseContent courseContent = requiredValue(
-			draft.courseContent(), "Le contenu issu des sources est absent.");
-		MathValidatedContent validated = validateMathCourseContent(courseContent, sourceCatalog, sourcePassages);
-		List<SheetGeneralKnowledge> generalKnowledge = validateMathGeneralKnowledge(draft.generalKnowledge());
-		List<String> limitations = new ArrayList<>(
-			requiredList(draft.limitations(), "Les limites sont absentes."));
-		if (sourcePassages.entrySet().stream()
-				.anyMatch(entry -> isCourseSource(entry.getKey(), sourceCatalog)
-					&& containsFormulaWarning(entry.getValue()))
-				&& limitations.stream().noneMatch(SheetGenerationServiceImpl::containsFormulaWarning)) {
-			limitations.add(
-				"Le cours contient [formule à vérifier] : vérifiez la transcription de la formule avant de l'utiliser.");
+		catch (JacksonException exception) {
+			throw new SheetGenerationException(
+				"Le modèle a retourné une réponse structurée invalide pour la fiche. Réessayez la génération.",
+				exception);
 		}
+		MathSheet sheet;
+		MathSheetContent variantContent;
+		try {
+			if (draft == null) {
+				throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+			}
 
-		MathSheet sheet = new MathSheet(
-			UUID.randomUUID(),
-			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
-			variant.sheetType(),
-			variant.schemaVersion(),
-			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
-			requiredList(courseContent.definitions(), "Les définitions sont absentes."),
-			requiredList(courseContent.properties(), "Les propriétés sont absentes."),
-			requiredList(courseContent.theorems(), "Les théorèmes sont absents."),
-			validated.formulas(),
-			requiredList(courseContent.methods(), "Les méthodes sont absentes."),
-			requiredList(courseContent.commonErrors(), "Les erreurs fréquentes sont absentes."),
-			validated.examples(),
-			generalKnowledge,
-			limitations,
-			validated.sources(),
-			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
-			Instant.now());
-		MathSheetContent variantContent = new MathSheetContent(
-			sheet.definitions(),
-			sheet.properties(),
-			sheet.theorems(),
-			sheet.formulas(),
-			sheet.methods(),
-			sheet.commonErrors(),
-			sheet.examples());
+			MathCourseContent courseContent = requiredValue(
+				draft.courseContent(), "Le contenu issu des sources est absent.");
+			MathValidatedContent validated = validateMathCourseContent(courseContent, sourceCatalog, sourcePassages);
+			List<SheetGeneralKnowledge> generalKnowledge = validateMathGeneralKnowledge(draft.generalKnowledge());
+			List<String> limitations = new ArrayList<>(
+				requiredList(draft.limitations(), "Les limites sont absentes."));
+			if (validated.examplesOmitted()) {
+				limitations.add(
+					"Un ou plusieurs exemples proposés n'ont pas pu être vérifiés dans le cours et ont été omis.");
+			}
+			if (sourcePassages.entrySet().stream()
+					.anyMatch(entry -> isCourseSource(entry.getKey(), sourceCatalog)
+						&& containsFormulaWarning(entry.getValue()))
+					&& limitations.stream().noneMatch(SheetGenerationServiceImpl::containsFormulaWarning)) {
+				limitations.add(
+					"Le cours contient [formule à vérifier] : vérifiez la transcription de la formule avant de l'utiliser.");
+			}
+
+			sheet = new MathSheet(
+				UUID.randomUUID(),
+				subject,
+				requiredText(draft.theme(), "Le thème généré est vide."),
+				variant.sheetType(),
+				variant.schemaVersion(),
+				requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
+				requiredList(courseContent.definitions(), "Les définitions sont absentes."),
+				requiredList(courseContent.properties(), "Les propriétés sont absentes."),
+				requiredList(courseContent.theorems(), "Les théorèmes sont absents."),
+				validated.formulas(),
+				requiredList(courseContent.methods(), "Les méthodes sont absentes."),
+				requiredList(courseContent.commonErrors(), "Les erreurs fréquentes sont absentes."),
+				validated.examples(),
+				generalKnowledge,
+				limitations,
+				validated.sources(),
+				dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY,
+				Instant.now());
+			variantContent = new MathSheetContent(
+				sheet.definitions(),
+				sheet.properties(),
+				sheet.theorems(),
+				sheet.formulas(),
+				sheet.methods(),
+				sheet.commonErrors(),
+				sheet.examples());
+		}
+		catch (SheetGenerationException exception) {
+			throw exception;
+		}
+		catch (IllegalStateException exception) {
+			throw new SheetGenerationException(exception.getMessage(), exception);
+		}
 		save(sheet, variantContent);
 		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
 		return sheet;
@@ -701,25 +727,38 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			addCitationIds(error.sourceIds(), sourceCatalog, citedSources);
 		}
 		List<MathExample> examples = new ArrayList<>();
-		for (MathExample example : requiredList(content.examples(), "Les exemples sont absents.")) {
-			String text = requiredText(example.text(), "Un exemple est vide.");
-			addCitationIds(example.sourceIds(), sourceCatalog, citedSources);
-			boolean copiedFromCourse = example.sourceIds().stream()
-				.filter(sourceId -> isCourseSource(sourceId, sourceCatalog))
-				.map(sourcePassages::get)
-				.filter(java.util.Objects::nonNull)
-				.anyMatch(passage -> passage.contains(text));
-			if (!copiedFromCourse) {
-				throw new IllegalStateException(
-					"La fiche est refusée : l'exemple doit être recopié exactement depuis un passage de cours cité.");
+		List<MathExample> proposedExamples = content.examples();
+		boolean examplesOmitted = proposedExamples == null;
+		for (MathExample example : proposedExamples == null ? List.<MathExample>of() : proposedExamples) {
+			if (example == null || example.text() == null || example.text().isBlank()) {
+				examplesOmitted = true;
+				continue;
 			}
-			examples.add(example);
+			String text = example.text().strip();
+			List<String> verifiedSourceIds = List.of();
+			if (example.sourceIds() != null) {
+				verifiedSourceIds = example.sourceIds().stream()
+					.filter(sourceCatalog::containsKey)
+					.filter(sourceId -> isCourseSource(sourceId, sourceCatalog))
+					.filter(sourceId -> {
+						String passage = sourcePassages.get(sourceId);
+						return passage != null && passage.contains(text);
+					})
+					.distinct()
+					.toList();
+			}
+			if (verifiedSourceIds.isEmpty()) {
+				examplesOmitted = true;
+				continue;
+			}
+			addCitationIds(verifiedSourceIds, sourceCatalog, citedSources);
+			examples.add(new MathExample(text, verifiedSourceIds));
 		}
 		if (citedSources.isEmpty()) {
 			throw new IllegalStateException("La fiche est refusée : elle ne cite aucune source.");
 		}
 		return new MathValidatedContent(
-			List.copyOf(formulas), List.copyOf(examples), List.copyOf(citedSources.values()));
+			List.copyOf(formulas), List.copyOf(examples), List.copyOf(citedSources.values()), examplesOmitted);
 	}
 
 	private Sheet generatePhysicsChemistry(
@@ -1042,7 +1081,10 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 	}
 
 	private record MathValidatedContent(
-			List<MathFormula> formulas, List<MathExample> examples, List<SheetSource> sources) {
+			List<MathFormula> formulas,
+			List<MathExample> examples,
+			List<SheetSource> sources,
+			boolean examplesOmitted) {
 	}
 
 	private record PhysicsValidatedContent(
@@ -1090,12 +1132,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			Map<String, SheetSource> sourceCatalog,
 			Map<String, SheetSource> citedSources) {
 		if (sourceIds == null || sourceIds.isEmpty()) {
-			throw new IllegalStateException("La fiche est refusée : chaque élément doit citer au moins une source.");
+			throw new SheetGenerationException(
+				"La fiche est refusée : chaque élément doit citer au moins une source.");
 		}
 		for (String sourceId : sourceIds) {
 			SheetSource source = sourceCatalog.get(sourceId);
 			if (source == null) {
-				throw new IllegalStateException(
+				throw new SheetGenerationException(
 					"La fiche est refusée : l'identifiant de source '" + sourceId + "' ne correspond à aucun passage fourni.");
 			}
 			citedSources.put(sourceId, source);
