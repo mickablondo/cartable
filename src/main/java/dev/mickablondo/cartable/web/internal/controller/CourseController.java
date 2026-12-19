@@ -33,6 +33,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 class CourseController {
 
 	private static final Logger logger = LoggerFactory.getLogger(CourseController.class);
+	private static final String REDIRECT_HOME = "redirect:/";
 
 	private final CourseImportService courseImportService;
 	private final CourseReviewService courseReviewService;
@@ -55,7 +56,7 @@ class CourseController {
 		}
 		catch (CourseReviewException exception) {
 			redirectAttributes.addFlashAttribute("reviewError", exception.getMessage());
-			return "redirect:/";
+			return REDIRECT_HOME;
 		}
 	}
 
@@ -95,7 +96,7 @@ class CourseController {
 		catch (CourseReviewException exception) {
 			redirectAttributes.addFlashAttribute("reviewError", exception.getMessage());
 		}
-		return "redirect:/";
+		return REDIRECT_HOME;
 	}
 
 	@PostMapping("/courses")
@@ -105,11 +106,11 @@ class CourseController {
 			RedirectAttributes redirectAttributes) {
 		if (files == null || files.isEmpty() || files.stream().anyMatch(MultipartFile::isEmpty)) {
 			redirectAttributes.addFlashAttribute("importError", "Choisissez au moins un fichier de cours.");
-			return "redirect:/";
+			return REDIRECT_HOME;
 		}
 		if (subject == null) {
 			redirectAttributes.addFlashAttribute("importError", "Choisissez la matière du cours.");
-			return "redirect:/";
+			return REDIRECT_HOME;
 		}
 
 		List<Path> temporaryFiles = new ArrayList<>();
@@ -118,7 +119,7 @@ class CourseController {
 				String fileName = safeFileName(file.getOriginalFilename());
 				if (fileName == null) {
 					redirectAttributes.addFlashAttribute("importError", "Le nom d'un fichier est invalide.");
-					return "redirect:/";
+					return REDIRECT_HOME;
 				}
 
 				Path temporaryDirectory = Files.createTempDirectory("cartable-course-upload-");
@@ -149,7 +150,7 @@ class CourseController {
 				deleteTemporaryUpload(temporaryFile, temporaryFile.getParent());
 			}
 		}
-		return "redirect:/";
+		return REDIRECT_HOME;
 	}
 
 	private static String safeFileName(String originalFilename) {

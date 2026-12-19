@@ -51,7 +51,7 @@ class CourseIndexingListener {
 			FROM course
 			WHERE id = ?
 			""",
-			(resultSet, rowNumber) -> new IndexedCourse(
+			(resultSet, _) -> new IndexedCourse(
 				resultSet.getString("file_name"),
 				Subject.valueOf(resultSet.getString("subject")),
 				resultSet.getString("extracted_text"),

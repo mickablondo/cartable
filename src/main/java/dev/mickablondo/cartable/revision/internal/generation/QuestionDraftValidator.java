@@ -117,10 +117,10 @@ final class QuestionDraftValidator {
 			return rejected(exception.getMessage(), draft.prompt());
 		}
 
-		if (!containsEvidence(source.text(), evidence)) {
+		if (containsEvidence(source.text(), evidence)) {
 			return rejected("La bonne réponse ne correspond pas au contenu de l'élément cité.", draft.prompt());
 		}
-		if (explanationEvidence != null && !containsEvidence(source.text(), explanationEvidence)) {
+		if (explanationEvidence != null && containsEvidence(source.text(), explanationEvidence)) {
 			return rejected("L'explication ne reprend pas un élément exact du cours cité.", draft.prompt());
 		}
 		if (isScientificSubject(sheet.subject())) {
@@ -152,11 +152,11 @@ final class QuestionDraftValidator {
 		String normalizedSource = normalize(source);
 		String normalizedEvidence = normalize(evidence);
 		if (normalizedEvidence.isBlank()) {
-			return false;
+			return true;
 		}
 		Pattern evidencePattern = Pattern.compile(
 			"(?<![\\p{L}\\p{N}])" + Pattern.quote(normalizedEvidence) + "(?![\\p{L}\\p{N}])");
-		return evidencePattern.matcher(normalizedSource).find();
+		return !evidencePattern.matcher(normalizedSource).find();
 	}
 
 	private static String normalize(String value) {

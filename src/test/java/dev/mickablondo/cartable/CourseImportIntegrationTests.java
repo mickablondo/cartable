@@ -5,6 +5,7 @@ import dev.mickablondo.cartable.course.event.*;
 import dev.mickablondo.cartable.course.exception.*;
 import dev.mickablondo.cartable.course.model.*;
 import dev.mickablondo.cartable.course.internal.event.CourseTextValidated;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -533,18 +534,7 @@ class CourseImportIntegrationTests {
 	}
 
 	private static byte[] pdfDocument(String text) {
-		String content = text.isEmpty()
-			? ""
-			: "BT /F1 12 Tf 72 720 Td (" + text + ") Tj ET";
-		String stream = content + "\n";
-		String[] objects = {
-			"<< /Type /Catalog /Pages 2 0 R >>",
-			"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-			"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-			"<< /Length " + stream.getBytes(StandardCharsets.US_ASCII).length + " >>\nstream\n"
-				+ stream + "endstream",
-			"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
-		};
+		String[] objects = getObjects(text);
 		StringBuilder pdf = new StringBuilder("%PDF-1.4\n");
 		int[] offsets = new int[objects.length + 1];
 		for (int index = 0; index < objects.length; index++) {
@@ -560,6 +550,22 @@ class CourseImportIntegrationTests {
 		pdf.append("trailer\n<< /Size ").append(objects.length + 1)
 			.append(" /Root 1 0 R >>\nstartxref\n").append(xrefOffset).append("\n%%EOF\n");
 		return pdf.toString().getBytes(StandardCharsets.US_ASCII);
+	}
+
+	private static String @NonNull [] getObjects(String text) {
+		String content = text.isEmpty()
+			? ""
+			: "BT /F1 12 Tf 72 720 Td (" + text + ") Tj ET";
+		String stream = content + "\n";
+		String[] objects = {
+			"<< /Type /Catalog /Pages 2 0 R >>",
+			"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+			"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+			"<< /Length " + stream.getBytes(StandardCharsets.US_ASCII).length + " >>\nstream\n"
+				+ stream + "endstream",
+			"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+		};
+		return objects;
 	}
 
 	private static byte[] wordDocument(String text) throws IOException {

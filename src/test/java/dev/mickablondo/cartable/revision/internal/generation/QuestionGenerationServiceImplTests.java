@@ -49,8 +49,7 @@ class QuestionGenerationServiceImplTests {
 	private static final String SOURCE_TEXT = "Une fraction représente le quotient de deux nombres.";
 
 	private ChatClient chatClient;
-	private ChatClient.ChatClientRequestSpec request;
-	private ChatClient.CallResponseSpec response;
+    private ChatClient.CallResponseSpec response;
 	private SheetQueryService sheets;
 	private QuestionRepository questions;
 	private QuestionGenerationServiceImpl service;
@@ -58,7 +57,7 @@ class QuestionGenerationServiceImplTests {
 	@BeforeEach
 	void setUp() {
 		chatClient = mock(ChatClient.class);
-		request = mock(ChatClient.ChatClientRequestSpec.class);
+        ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
 		response = mock(ChatClient.CallResponseSpec.class);
 		sheets = mock(SheetQueryService.class);
 		questions = mock(QuestionRepository.class);
