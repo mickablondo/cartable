@@ -14,6 +14,7 @@ import dev.mickablondo.cartable.course.model.CoursePageReview;
 import dev.mickablondo.cartable.course.api.CourseQueryService;
 import dev.mickablondo.cartable.course.api.CourseReviewService;
 import dev.mickablondo.cartable.course.model.CourseStatus;
+import dev.mickablondo.cartable.course.model.CourseSummary;
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.revision.api.QuestionGenerationException;
 import dev.mickablondo.cartable.revision.api.QuestionGenerationService;
@@ -67,6 +68,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -74,6 +76,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -128,6 +132,55 @@ class CourseAndSheetControllerTests {
 	private QuestionQueryService questionQueryService;
 
 	@Test
+	void displaysCourseImportFormOnDedicatedPage() throws Exception {
+		mockMvc.perform(get("/courses/import"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("course-import"))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"course-file\"")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Choisir une matière")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("newlySelectedFiles")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("required")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("multiple")));
+	}
+
+	@Test
+	void listsCoursesGroupedBySubjectAndRefreshesWhileProcessing() throws Exception {
+		Instant recent = Instant.parse("2026-11-16T10:00:00Z");
+		Instant older = Instant.parse("2026-11-15T10:00:00Z");
+		when(courseQueryService.findAll()).thenReturn(List.of(
+			new CourseSummary(UUID.randomUUID(), "nouveau.docx", Subject.MATHEMATICS, recent,
+				CourseStatus.TEXT_EXTRACTION_IN_PROGRESS, false),
+			new CourseSummary(UUID.randomUUID(), "ancien.docx", Subject.MATHEMATICS, older,
+				CourseStatus.INDEXED, false),
+			new CourseSummary(UUID.randomUUID(), "francais.pdf", Subject.FRENCH, older,
+				CourseStatus.TEXT_TO_REVIEW, false)));
+
+		String rendered = mockMvc.perform(get("/courses"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("course-list"))
+			.andExpect(content().string(containsString("Mes cours")))
+			.andExpect(content().string(containsString("Mathématiques")))
+			.andExpect(content().string(containsString("Français")))
+			.andExpect(content().string(not(containsString("Sciences physiques"))))
+			.andExpect(content().string(containsString("http-equiv=\"refresh\"")))
+			.andExpect(content().string(containsString("s’actualise automatiquement")))
+			.andExpect(content().string(containsString("Relire et valider le texte")))
+			.andExpect(content().string(containsString("Importer un cours")))
+			.andReturn().getResponse().getContentAsString();
+		assertTrue(rendered.indexOf("nouveau.docx") < rendered.indexOf("ancien.docx"));
+	}
+
+	@Test
+	void displaysEmptyStateOnCourseList() throws Exception {
+		when(courseQueryService.findAll()).thenReturn(List.of());
+
+		mockMvc.perform(get("/courses"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("Aucun cours importé pour le moment.")))
+			.andExpect(content().string(not(containsString("http-equiv=\"refresh\""))));
+	}
+
+	@Test
 	void importsCourseWithRequiredSubjectAndDeletesTemporaryUpload() throws Exception {
 		when(courseImportService.importCourse(anyList(), eq(Subject.MATHEMATICS)))
 			.thenReturn(new CourseImportResult(
@@ -139,7 +192,7 @@ class CourseAndSheetControllerTests {
 
 		mockMvc.perform(multipart("/courses").file(file).param("subject", "MATHEMATICS"))
 			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/"));
+			.andExpect(redirectedUrl("/courses"));
 
 		var uploadedPaths = org.mockito.ArgumentCaptor.forClass(List.class);
 		verify(courseImportService).importCourse(uploadedPaths.capture(), eq(Subject.MATHEMATICS));
@@ -163,7 +216,7 @@ class CourseAndSheetControllerTests {
 				.file(secondPage)
 				.param("subject", "MATHEMATICS"))
 			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/"))
+			.andExpect(redirectedUrl("/courses"))
 			.andExpect(flash().attribute("importSuccess",
 				"Le cours a été importé. La lecture des images reste à effectuer."));
 
@@ -185,7 +238,7 @@ class CourseAndSheetControllerTests {
 
 		mockMvc.perform(multipart("/courses").file(file))
 			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/"));
+			.andExpect(redirectedUrl("/courses/import"));
 
 		verify(courseImportService, never()).importCourse(anyList(), any());
 	}
@@ -234,7 +287,7 @@ class CourseAndSheetControllerTests {
 
 		mockMvc.perform(post("/courses/{courseId}/validate", courseId))
 			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/"));
+			.andExpect(redirectedUrl("/courses"));
 
 		verify(courseReviewService).validate(courseId);
 	}
@@ -247,6 +300,9 @@ class CourseAndSheetControllerTests {
 		mockMvc.perform(get("/sheets/new"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("sheet-form"))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("/logo_court.svg")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Mickaël Blondeau")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("https://github.com/mickablondo")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Matière")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Mathématiques")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Type de fiche")))
@@ -273,9 +329,15 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Français")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("À vérifier")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Validée")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("sheet-subject-group")))
+			.andExpect(content().string(org.hamcrest.Matchers.not(
+				org.hamcrest.Matchers.containsString("Histoire-géographie"))))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("/sheets/" + unverifiedId)))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("/sheets/" + verifiedId)))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Supprimer cette fiche")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("sheet-card-header-actions")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"button-danger icon-button\"")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("aria-label=\"Supprimer cette fiche\"")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Supprimer définitivement cette fiche")));
 	}
 

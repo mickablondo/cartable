@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Mes cours')}"></th:block>
+    <meta th:if="${hasCoursesInProgress}" http-equiv="refresh" content="10">
+</head>
+<body>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
+    <h1>Mes cours</h1>
+    <p class="page-intro">Les cours sont regroupés par matière, du plus récent au plus ancien.</p>
+    <div th:if="${importSuccess}">
+        <p th:replace="~{fragments/components :: message(${importSuccess}, 'success')}"></p>
+    </div>
+    <div th:if="${importError}">
+        <p th:replace="~{fragments/components :: message(${importError}, 'error')}"></p>
+    </div>
+    <div th:if="${reviewSuccess}">
+        <p th:replace="~{fragments/components :: message(${reviewSuccess}, 'success')}"></p>
+    </div>
+    <div th:if="${reviewError}">
+        <p th:replace="~{fragments/components :: message(${reviewError}, 'error')}"></p>
+    </div>
+    <p th:if="${hasCoursesInProgress}" role="status">
+        Cette page s’actualise automatiquement toutes les 10 secondes pendant le traitement.
+    </p>
+    <p><a href="/courses">Actualiser l’état des cours</a></p>
+
+    <p th:if="${#lists.isEmpty(courseGroups)}">Aucun cours importé pour le moment.</p>
+    <section th:each="group : ${courseGroups}" class="course-subject-group">
+        <h2 th:text="${group.subjectLabel}"></h2>
+        <div class="course-list">
+            <article class="course-card" th:each="course : ${group.courses}">
+                <header>
+                    <h3 th:text="${course.fileName}"></h3>
+                    <span th:class="${'status-badge ' + (course.status.name() == 'FAILED' ? 'status-error'
+                        : (course.status.name() == 'TEXT_TO_REVIEW' ? 'status-warning'
+                        : (course.status.name() == 'INDEXED' ? 'status-success' : 'status-info')))}"
+                          th:text="${course.requiresImageReading and course.status.name() == 'IMPORTED'
+                            ? 'Lecture d’images requise — en attente' : course.status.label()}"></span>
+                </header>
+                <p><strong>Importé le :</strong>
+                    <time th:datetime="${course.importedAt}"
+                          th:text="${#temporals.format(course.importedAt, 'dd/MM/yyyy HH:mm')}"></time>
+                </p>
+                <div th:if="${course.status.name() == 'TEXT_EXTRACTION_IN_PROGRESS'}">
+                    <p th:replace="~{fragments/components :: waiting('Extraction du texte en cours.')}"></p>
+                </div>
+                <p th:if="${course.status.name() == 'TEXT_TO_REVIEW'}">
+                    <a th:href="@{/courses/{courseId}/review(courseId=${course.id})}">
+                        Relire et valider le texte
+                    </a>
+                </p>
+                <p th:if="${course.totalPages > 0}"
+                   th:text="${'Pages traitées : ' + course.processedPages + ' / ' + course.totalPages}"></p>
+                <div th:if="${course.failureMessage}">
+                    <p th:replace="~{fragments/components :: message(${course.failureMessage}, 'error')}"></p>
+                </div>
+            </article>
+        </div>
+    </section>
+    <p><a href="/courses/import" role="button">Importer un cours</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

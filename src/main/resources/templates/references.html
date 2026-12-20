@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Référentiel officiel')}"></th:block>
+</head>
+<body>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
+    <h1>Référentiel officiel</h1>
+    <p class="page-intro">Mettez à jour les documents officiels utilisés en complément des cours.</p>
+    <form method="post" action="/references/update">
+        <button th:replace="~{fragments/components :: button(
+            'Mettre à jour le référentiel', 'secondary', 'submit')}"></button>
+    </form>
+    <section th:if="${referenceUpdateReport != null}" aria-labelledby="reference-report-title">
+        <h2 id="reference-report-title">Résultat de la mise à jour</h2>
+        <p th:text="${referenceUpdateReport.updatedDocuments + ' document(s) mis à jour, '
+            + referenceUpdateReport.unchangedDocuments + ' inchangé(s), '
+            + referenceUpdateReport.indexedChunks + ' passage(s) indexé(s).'}"></p>
+        <p th:if="${#lists.isEmpty(referenceUpdateReport.issues)}">Aucune erreur.</p>
+        <h3 th:unless="${#lists.isEmpty(referenceUpdateReport.issues)}">Documents à vérifier</h3>
+        <ul th:unless="${#lists.isEmpty(referenceUpdateReport.issues)}">
+            <li th:each="issue : ${referenceUpdateReport.issues}">
+                <strong th:text="${issue.documentId}"></strong>
+                (<a th:href="${issue.pdfUrl}" th:text="${issue.pdfUrl}"></a>) :
+                <span th:text="${issue.reason}"></span>
+                <span th:if="${issue.localPdfUsed}">Le PDF local a été utilisé.</span>
+            </li>
+        </ul>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

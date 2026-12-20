@@ -6,15 +6,18 @@ Application modulaire permettant la génération de fiches pour le brevet depuis
 
 ## Technique
 ### Stack technique
-- Java 25 ;
-- Spring Boot 4.1.2 ;
-- Spring Modulith ;
-- Spring AI ;
-- Apache Tika pour l'extraction du texte provenant des fichiers de type pdf ou Word ;
-- Modèle multimodal ou Tesseract pour l'extraction du texte provenant des images ;
-- Thymeleaf à tester pour l'interface ;
-- PostgreSQL avec pgvector ;
-- Docker Compose ;
+- Java 25 (LTS) ;
+- Build avec Maven et le Maven Wrapper (`mvnw`) ;
+- Spring Boot 4.1.2 et Spring MVC ;
+- Spring Modulith 2.1.1 pour l'architecture modulaire et les événements ;
+- Spring AI 2.0.2 pour les modèles, les embeddings et le VectorStore pgvector ;
+- Apache Tika, via `TikaDocumentReader` de Spring AI, pour extraire le texte des PDF et documents Word ;
+- Ollama local pour les modèles d'embedding (`bge-m3`), de génération (`qwen3:8b`) et de vision (`qwen2.5vl:7b`, configurable avec `VISION_MODEL`) ; les scans et images sont lus par le modèle multimodal ;
+- PostgreSQL 16 avec pgvector ;
+- Flyway gère les migrations de la base ;
+- Spring MVC, Thymeleaf et Pico.css 2.1.1 pour l'interface ;
+- Docker Compose pour PostgreSQL et Ollama ;
+- Tests avec JUnit 5, Testcontainers et Spring Modulith ;
 
 ### Configuration locale
 - Le profil `local` est le profil par défaut ; l’URL d’Ollama se configure avec `OLLAMA_BASE_URL` (par défaut `http://localhost:11434`).
@@ -47,6 +50,10 @@ Les modules imaginés pour le moment sont :
 ### Règles métier
 - chaque affirmation d'une fiche doit citer sa source ;
 - chaque fiche générée passe par un statut "à valider" qui sera, du coup, à valider ;
+
+## IHM
+
+![accueil.png](accueil.png)
 
 ## Travaux en cours
 ### v0
