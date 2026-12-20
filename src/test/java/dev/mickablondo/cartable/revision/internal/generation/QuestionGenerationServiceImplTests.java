@@ -1,7 +1,9 @@
 package dev.mickablondo.cartable.revision.internal.generation;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -37,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,6 +54,8 @@ class QuestionGenerationServiceImplTests {
 
 	private ChatClient chatClient;
     private ChatClient.CallResponseSpec response;
+	private ChatClient.PromptSystemSpec promptSystem;
+	private final Map<String, Object> promptParameters = new HashMap<>();
 	private SheetQueryService sheets;
 	private QuestionRepository questions;
 	private QuestionGenerationServiceImpl service;
@@ -59,13 +65,21 @@ class QuestionGenerationServiceImplTests {
 		chatClient = mock(ChatClient.class);
         ChatClient.ChatClientRequestSpec request = mock(ChatClient.ChatClientRequestSpec.class);
 		response = mock(ChatClient.CallResponseSpec.class);
+		promptSystem = mock(ChatClient.PromptSystemSpec.class);
 		sheets = mock(SheetQueryService.class);
 		questions = mock(QuestionRepository.class);
+		when(promptSystem.text(anyString())).thenReturn(promptSystem);
+		when(promptSystem.param(anyString(), any())).thenAnswer(invocation -> {
+			promptParameters.put(invocation.getArgument(0), invocation.getArgument(1));
+			return promptSystem;
+		});
 		when(chatClient.prompt()).thenReturn(request);
-		when(request.system(org.mockito.ArgumentMatchers.<Consumer<ChatClient.PromptSystemSpec>>any()))
-			.thenReturn(request);
+		doAnswer(invocation -> {
+			Consumer<ChatClient.PromptSystemSpec> system = invocation.getArgument(0);
+			system.accept(promptSystem);
+			return request;
+		}).when(request).system(org.mockito.ArgumentMatchers.<Consumer<ChatClient.PromptSystemSpec>>any());
 		when(request.call()).thenReturn(response);
-		when(questions.acquireGenerationLock(SHEET_ID)).thenReturn(false);
 		when(questions.findBySheet(SHEET_ID)).thenReturn(List.of());
 		when(sheets.findById(SHEET_ID)).thenReturn(Optional.of(sheet(SheetStatus.VERIFIED)));
 		when(sheets.findVerifiedCourseContent(SHEET_ID)).thenReturn(Optional.of(courseContent(Subject.MATHEMATICS)));
@@ -75,20 +89,27 @@ class QuestionGenerationServiceImplTests {
 
 	@Test
 	void generatesStructuredQuestionsWithSubjectAndThemeFromTheVerifiedSheet() {
-		when(response.entity(GeneratedQuestionSet.class)).thenReturn(new GeneratedQuestionSet(
-			List.of(validMultipleChoice("quotient de deux nombres"))));
+		when(response.entity(GeneratedQuestionSet.class)).thenReturn(new GeneratedQuestionSet(List.of(
+			validMultipleChoice("Que représente une fraction ?", "quotient de deux nombres"),
+			validMultipleChoice("Comment définir une fraction ?", "quotient de deux nombres"),
+			validMultipleChoice("Quelle notion décrit une fraction ?", "quotient de deux nombres"),
+			validMultipleChoice("Que donne la définition d'une fraction ?", "quotient de deux nombres"),
+			validMultipleChoice("Quelle réponse correspond à une fraction ?", "quotient de deux nombres"))));
 
 		QuestionGenerationResult result = service.generateForSheet(SHEET_ID);
 
-		assertEquals(1, result.questions().size());
+		assertEquals(5, result.questions().size());
 		assertTrue(result.rejectedQuestions().isEmpty());
 		MultipleChoiceQuestion generated = assertInstanceOf(MultipleChoiceQuestion.class, result.questions().getFirst());
 		assertEquals(Subject.MATHEMATICS, generated.subject());
 		assertEquals("Fractions", generated.theme());
 		assertEquals(SHEET_ID, generated.sourceSheetId());
 		assertEquals(SOURCE_REFERENCE, generated.sourceReference());
+		assertEquals(5, promptParameters.get("questionCount"));
+		assertEquals("[]", promptParameters.get("previousQuestions"));
+		assertTrue(promptParameters.get("courseElements").toString().contains(SOURCE_TEXT));
 		verify(response).entity(GeneratedQuestionSet.class);
-		verify(questions).save(generated);
+		verify(questions, org.mockito.Mockito.times(5)).save(any());
 	}
 
 	@Test
@@ -180,20 +201,25 @@ class QuestionGenerationServiceImplTests {
 	}
 
 	@Test
-	void returnsPreviouslyGeneratedQuestionsWithoutCallingTheChatClientAgain() {
+	void generatesAnotherSeriesWithoutRepeatingQuestionsAlreadyStoredForTheSheet() {
 		var stored = new MultipleChoiceQuestion(
 			UUID.randomUUID(), Subject.MATHEMATICS, "Fractions", SHEET_ID, SOURCE_REFERENCE,
-			QuestionStatus.ACTIVE, Instant.parse("2026-12-06T12:00:00Z"), "Question ?",
+			QuestionStatus.ACTIVE, Instant.parse("2026-12-06T12:00:00Z"), "Que représente une fraction ?",
 			List.of(new AnswerOption("A", true), new AnswerOption("B", false), new AnswerOption("C", false)));
-		when(questions.acquireGenerationLock(SHEET_ID)).thenReturn(true);
 		when(questions.findBySheet(SHEET_ID)).thenReturn(List.of(QuestionReadResult.available(stored)));
+		when(response.entity(GeneratedQuestionSet.class)).thenReturn(new GeneratedQuestionSet(List.of(
+			validMultipleChoice("Que représente une fraction ?", "quotient de deux nombres"),
+			validMultipleChoice("Comment définir une fraction ?", "quotient de deux nombres"))));
 
 		QuestionGenerationResult result = service.generateForSheet(SHEET_ID);
 
-		assertTrue(result.alreadyGenerated());
-		assertEquals(List.of(stored), result.questions());
-		verify(chatClient, never()).prompt();
-		verify(questions, never()).save(any());
+		assertEquals(1, result.questions().size());
+		assertEquals(1, result.rejectedQuestions().size());
+		assertEquals("Que représente une fraction ?", result.rejectedQuestions().getFirst().prompt());
+		assertTrue(result.rejectedQuestions().getFirst().reason().contains("déjà été générée"));
+		assertTrue(promptParameters.get("previousQuestions").toString().contains(stored.prompt()));
+		verify(response).entity(GeneratedQuestionSet.class);
+		verify(questions).save(any());
 	}
 
 	@Test
@@ -220,7 +246,11 @@ class QuestionGenerationServiceImplTests {
 	}
 
 	private static GeneratedQuestionDraft validMultipleChoice(String correctAnswer) {
-		return new GeneratedQuestionDraft("MULTIPLE_CHOICE", "Que représente une fraction ?",
+		return validMultipleChoice("Que représente une fraction ?", correctAnswer);
+	}
+
+	private static GeneratedQuestionDraft validMultipleChoice(String prompt, String correctAnswer) {
+		return new GeneratedQuestionDraft("MULTIPLE_CHOICE", prompt,
 			SOURCE_REFERENCE, List.of(
 				new GeneratedAnswerOption(correctAnswer, true),
 				new GeneratedAnswerOption("une addition", false),

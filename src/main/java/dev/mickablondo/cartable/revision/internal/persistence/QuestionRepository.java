@@ -65,21 +65,16 @@ public class QuestionRepository {
 		}
 	}
 
-	public boolean acquireGenerationLock(UUID sheetId) {
-		int inserted = jdbcTemplate.update("""
+	public void acquireGenerationLock(UUID sheetId) {
+		jdbcTemplate.update("""
 			INSERT INTO revision_question_generation (source_sheet_id, generated_at)
 			VALUES (?, CURRENT_TIMESTAMP)
-			ON CONFLICT (source_sheet_id) DO NOTHING
+			ON CONFLICT (source_sheet_id) DO UPDATE SET generated_at = CURRENT_TIMESTAMP
 			""", sheetId);
 		jdbcTemplate.queryForObject(
 			"SELECT source_sheet_id FROM revision_question_generation WHERE source_sheet_id = ? FOR UPDATE",
 			UUID.class,
 			sheetId);
-		return inserted == 0;
-	}
-
-	public void releaseGenerationLock(UUID sheetId) {
-		jdbcTemplate.update("DELETE FROM revision_question_generation WHERE source_sheet_id = ?", sheetId);
 	}
 
 	public List<QuestionReadResult> findBySheet(UUID sheetId) {

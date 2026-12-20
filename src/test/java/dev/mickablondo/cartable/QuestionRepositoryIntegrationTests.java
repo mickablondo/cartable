@@ -200,9 +200,9 @@ class QuestionRepositoryIntegrationTests {
 
 	@Test
 	@Transactional
-	void serializesQuestionGenerationForTheSameSheet() {
-		assertFalse(questions.acquireGenerationLock(sheetId));
-		assertTrue(questions.acquireGenerationLock(sheetId));
+	void reusesGenerationLockForRepeatedQuestionBatches() {
+		questions.acquireGenerationLock(sheetId);
+		questions.acquireGenerationLock(sheetId);
 		assertEquals(1, jdbcTemplate.queryForObject(
 			"SELECT count(*) FROM revision_question_generation WHERE source_sheet_id = ?",
 			Integer.class, sheetId));
