@@ -25,6 +25,7 @@ import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
+import dev.mickablondo.cartable.sheet.api.SheetLifecycleService;
 import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
 import dev.mickablondo.cartable.sheet.api.SheetQueryService;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
@@ -52,6 +53,7 @@ import dev.mickablondo.cartable.sheet.model.SheetStatus;
 class SheetController {
 
 	private final SheetGenerationService sheetGenerationService;
+	private final SheetLifecycleService sheetLifecycleService;
 	private final SheetQueryService sheetQueryService;
 	private final SheetVerificationService sheetVerificationService;
 	private final SheetMarkdownExportService sheetMarkdownExportService;
@@ -60,17 +62,38 @@ class SheetController {
 
 	SheetController(
 			SheetGenerationService sheetGenerationService,
+			SheetLifecycleService sheetLifecycleService,
 			SheetQueryService sheetQueryService,
 			SheetVerificationService sheetVerificationService,
 			SheetMarkdownExportService sheetMarkdownExportService,
 			QuestionGenerationService questionGenerationService,
 			QuestionQueryService questionQueryService) {
 		this.sheetGenerationService = sheetGenerationService;
+		this.sheetLifecycleService = sheetLifecycleService;
 		this.sheetQueryService = sheetQueryService;
 		this.sheetVerificationService = sheetVerificationService;
 		this.sheetMarkdownExportService = sheetMarkdownExportService;
 		this.questionGenerationService = questionGenerationService;
 		this.questionQueryService = questionQueryService;
+	}
+
+	@GetMapping("/sheets")
+	String list(Model model) {
+		model.addAttribute("sheets", sheetQueryService.findAll());
+		model.addAttribute("subjectLabels", SubjectOptions.labels());
+		return "sheet-list";
+	}
+
+	@PostMapping("/sheets/{sheetId}/delete")
+	String delete(@PathVariable UUID sheetId, RedirectAttributes redirectAttributes) {
+		try {
+			sheetLifecycleService.delete(sheetId);
+		}
+		catch (IllegalArgumentException exception) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fiche introuvable.", exception);
+		}
+		redirectAttributes.addFlashAttribute("sheetDeleted", "La fiche a été supprimée.");
+		return "redirect:/sheets";
 	}
 
 	@GetMapping("/sheets/new")

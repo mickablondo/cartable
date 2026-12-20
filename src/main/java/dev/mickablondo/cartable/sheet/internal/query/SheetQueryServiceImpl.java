@@ -23,6 +23,7 @@ import dev.mickablondo.cartable.sheet.api.SheetQueryService;
 import dev.mickablondo.cartable.sheet.model.SheetSource;
 import dev.mickablondo.cartable.sheet.model.SheetStatement;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.model.SheetSummary;
 import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.sheet.model.UnavailableSheet;
 import dev.mickablondo.cartable.sheet.model.VerifiedSheetCourseContent;
@@ -94,6 +95,22 @@ class SheetQueryServiceImpl implements SheetQueryService {
 	SheetQueryServiceImpl(JdbcTemplate jdbcTemplate, JsonMapper jsonMapper) {
 		this.jdbcTemplate = jdbcTemplate;
 		this.jsonMapper = jsonMapper;
+	}
+
+	@Override
+	public List<SheetSummary> findAll() {
+		return jdbcTemplate.query("""
+			SELECT id, subject, theme, sheet_type, status, generated_at
+			FROM sheet
+			ORDER BY generated_at DESC, id
+			""",
+			(resultSet, rowNumber) -> new SheetSummary(
+				resultSet.getObject("id", UUID.class),
+				Subject.valueOf(resultSet.getString("subject")),
+				resultSet.getString("theme"),
+				resultSet.getString("sheet_type"),
+				SheetStatus.valueOf(resultSet.getString("status")),
+				resultSet.getTimestamp("generated_at").toInstant()));
 	}
 
 	@Override

@@ -35,6 +35,8 @@ import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.model.SheetSummary;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.event.SheetGenerated;
@@ -754,6 +756,26 @@ class SheetGenerationIntegrationTests {
 			.count());
 		assertThrows(IllegalStateException.class, () -> sheetVerificationService.verify(sheet.id()));
 		assertEquals(1, applicationEvents.stream(SheetVerified.class).count());
+	}
+
+	@Test
+	void listsAllSheetsRegardlessOfVerificationStatus() {
+		fixChatClientResponse(validDraft());
+		Sheet verifiedSheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
+		sheetVerificationService.verify(verifiedSheet.id());
+
+		fixChatClientResponse(validDraft());
+		Sheet unverifiedSheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
+
+		List<SheetSummary> summaries = sheetQueryService.findAll();
+
+		assertEquals(2, summaries.size());
+		assertEquals(SheetStatus.VERIFIED, summaries.stream()
+			.filter(summary -> summary.id().equals(verifiedSheet.id()))
+			.findFirst().orElseThrow().status());
+		assertEquals(SheetStatus.TO_VERIFY, summaries.stream()
+			.filter(summary -> summary.id().equals(unverifiedSheet.id()))
+			.findFirst().orElseThrow().status());
 	}
 
 	@Test

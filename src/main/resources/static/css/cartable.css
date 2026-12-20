@@ -56,7 +56,8 @@ body {
 }
 
 .card-grid,
-.course-list {
+.course-list,
+.sheet-list {
     display: grid;
     gap: 1rem;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
@@ -200,6 +201,35 @@ body {
 
 .course-card {
     overflow-wrap: anywhere;
+}
+
+.sheet-card {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.sheet-card header {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: space-between;
+}
+
+.sheet-card h2 {
+    font-size: 1.2rem;
+    margin-bottom: 0;
+}
+
+.sheet-card-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.sheet-card-actions form {
+    margin-bottom: 0;
 }
 
 .course-card header {

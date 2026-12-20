@@ -1,15 +1,23 @@
 package dev.mickablondo.cartable.sheet.api;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.model.SheetSummary;
 import dev.mickablondo.cartable.sheet.model.VerifiedSheetCourseContent;
 
 /**
  * Consulte les fiches enregistrées.
  */
 public interface SheetQueryService {
+
+	/**
+	 * Retourne les résumés de toutes les fiches, de la plus récente à la plus ancienne.
+	 * @return les fiches enregistrées, quel que soit leur statut
+	 */
+	List<SheetSummary> findAll();
 
 	/**
 	 * Recherche une fiche par son identifiant.
