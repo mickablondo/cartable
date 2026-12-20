@@ -552,12 +552,13 @@ class CourseAndSheetControllerTests {
 				new AnswerOption("Une soustraction.", false)));
 		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
 		when(questionGenerationService.generateForSheet(sheet.id())).thenReturn(new QuestionGenerationResult(
-			List.of(question), List.of(new RejectedQuestion("Question ?", "Réponse non issue du cours.")), false));
+			List.of(question), List.of(new RejectedQuestion("Question ?", "Réponse non issue du cours."))));
 
 		mockMvc.perform(post("/sheets/{id}/questions/generate", sheet.id()))
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/sheets/" + sheet.id()))
-			.andExpect(flash().attribute("questionGenerationMessage", "1 question(s) créée(s), 1 rejetée(s)."))
+			.andExpect(flash().attribute(
+				"questionGenerationMessage", "Nouvelle série : 1 question(s) créée(s), 1 rejetée(s)."))
 			.andExpect(flash().attribute("rejectedQuestions",
 				List.of(new RejectedQuestion("Question ?", "Réponse non issue du cours."))));
 
@@ -578,7 +579,7 @@ class CourseAndSheetControllerTests {
 
 		mockMvc.perform(get("/sheets/{id}", sheet.id()))
 			.andExpect(status().isOk())
-			.andExpect(content().string(org.hamcrest.Matchers.containsString("Générer des questions")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Générer une autre série")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Questions générées à partir du cours")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Un quotient.")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("bonne réponse")))

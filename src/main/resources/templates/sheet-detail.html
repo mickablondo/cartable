@@ -497,7 +497,8 @@
         <form th:if="${canGenerateQuestions}" method="post"
               th:action="@{/sheets/{id}/questions/generate(id=${sheet.id})}">
             <button th:replace="~{fragments/components :: button(
-                'Générer des questions', 'primary', 'submit')}"></button>
+                ${hasRevisionQuestions ? 'Générer une autre série' : 'Générer une série de questions'},
+                'primary', 'submit')}"></button>
         </form>
         <form method="get" th:action="@{/sheets/{id}/export(id=${sheet.id})}">
             <button th:replace="~{fragments/components :: button(

@@ -1,10 +1,14 @@
 package dev.mickablondo.cartable.revision.internal.generation;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -17,7 +21,10 @@ import dev.mickablondo.cartable.revision.internal.persistence.QuestionRepository
 import dev.mickablondo.cartable.revision.model.Question;
 import dev.mickablondo.cartable.revision.model.QuestionGenerationResult;
 import dev.mickablondo.cartable.revision.model.QuestionReadResult;
+import dev.mickablondo.cartable.revision.model.MultipleChoiceQuestion;
 import dev.mickablondo.cartable.revision.model.RejectedQuestion;
+import dev.mickablondo.cartable.revision.model.ShortAnswerQuestion;
+import dev.mickablondo.cartable.revision.model.TrueFalseQuestion;
 import dev.mickablondo.cartable.sheet.api.SheetQueryService;
 import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.model.SheetCourseElement;
@@ -36,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 class QuestionGenerationServiceImpl implements QuestionGenerationService {
 
 	private static final String PROMPT_RESOURCE = "classpath:prompts/revision-question-generation.st";
+	private static final int QUESTIONS_PER_GENERATION = 5;
 
 	private final ChatClient chatClient;
 	private final SheetQueryService sheets;
@@ -90,15 +98,13 @@ class QuestionGenerationServiceImpl implements QuestionGenerationService {
 			throw new IllegalStateException("Les métadonnées du contenu vérifié ne correspondent pas à la fiche.");
 		}
 
-		boolean alreadyGenerated = questions.acquireGenerationLock(sheetId);
-		if (alreadyGenerated) {
-			return existingResult(sheetId);
-		}
-		if (hasStoredQuestions(sheetId)) {
-			return existingResult(sheetId);
-		}
+		questions.acquireGenerationLock(sheetId);
+		List<Question> existingQuestions = questions.findBySheet(sheetId).stream()
+			.map(QuestionReadResult::question)
+			.filter(question -> question != null)
+			.toList();
 
-		GeneratedQuestionSet generated = generate(courseContent);
+		GeneratedQuestionSet generated = generate(courseContent, existingQuestions);
 		if (generated.questions() == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucune liste de questions structurée.");
 		}
@@ -114,10 +120,25 @@ class QuestionGenerationServiceImpl implements QuestionGenerationService {
 				element -> element.reference(), Function.identity()));
 		var accepted = new ArrayList<Question>();
 		var rejected = new ArrayList<RejectedQuestion>();
+		Set<String> knownPrompts = new HashSet<>();
+		existingQuestions.stream()
+			.map(QuestionGenerationServiceImpl::promptOf)
+			.map(QuestionGenerationServiceImpl::normalizePrompt)
+			.forEach(knownPrompts::add);
 		for (var draft : generated.questions()) {
+			if (accepted.size() >= QUESTIONS_PER_GENERATION) {
+				break;
+			}
 			QuestionValidation validation = validator.validate(draft, courseContent, elementsByReference);
 			if (validation.accepted()) {
-				accepted.add(validation.question());
+				Question question = validation.question();
+				if (knownPrompts.add(normalizePrompt(promptOf(question)))) {
+					accepted.add(question);
+				}
+				else {
+					rejected.add(new RejectedQuestion(
+						promptOf(question), "Cette question a déjà été générée pour cette fiche."));
+				}
 			}
 			else {
 				rejected.add(new RejectedQuestion(validation.prompt(), validation.reason()));
@@ -125,14 +146,12 @@ class QuestionGenerationServiceImpl implements QuestionGenerationService {
 		}
 
 		accepted.forEach(questions::save);
-		if (accepted.isEmpty()) {
-			questions.releaseGenerationLock(sheetId);
-		}
-		return new QuestionGenerationResult(accepted, rejected, false);
+		return new QuestionGenerationResult(accepted, rejected);
 	}
 
-	private GeneratedQuestionSet generate(VerifiedSheetCourseContent sheet) {
+	private GeneratedQuestionSet generate(VerifiedSheetCourseContent sheet, List<Question> existingQuestions) {
 		String courseElements = serializeCourseElements(sheet);
+		String previousQuestions = serializePreviousQuestions(existingQuestions);
 		Resource promptResource = resourceLoader.getResource(PROMPT_RESOURCE);
 		String prompt;
 		try (var input = promptResource.getInputStream()) {
@@ -145,7 +164,9 @@ class QuestionGenerationServiceImpl implements QuestionGenerationService {
 			.system(system -> system.text(prompt)
 				.param("subject", sheet.subject().name())
 				.param("theme", sheet.theme())
-				.param("courseElements", courseElements))
+				.param("courseElements", courseElements)
+				.param("questionCount", QUESTIONS_PER_GENERATION)
+				.param("previousQuestions", previousQuestions))
 			.call()
 			.entity(GeneratedQuestionSet.class);
 		if (generated == null) {
@@ -163,16 +184,43 @@ class QuestionGenerationServiceImpl implements QuestionGenerationService {
 		}
 	}
 
-	private boolean hasStoredQuestions(UUID sheetId) {
-		return questions.findBySheet(sheetId).stream().anyMatch(result -> result.question() != null);
+	private String serializePreviousQuestions(List<Question> existingQuestions) {
+		List<PreviousQuestion> previousQuestions = existingQuestions.stream()
+			.map(question -> new PreviousQuestion(typeOf(question), promptOf(question)))
+			.toList();
+		try {
+			return jsonMapper.writeValueAsString(previousQuestions);
+		}
+		catch (JacksonException exception) {
+			throw new IllegalStateException("Les questions déjà générées n'ont pas pu être préparées.", exception);
+		}
 	}
 
-	private QuestionGenerationResult existingResult(UUID sheetId) {
-		var storedQuestions = questions.findBySheet(sheetId).stream()
-			.map(QuestionReadResult::question)
-			.filter(question -> question != null)
-			.toList();
-		return new QuestionGenerationResult(storedQuestions, List.of(), true);
+	private static String typeOf(Question question) {
+		return switch (question) {
+			case MultipleChoiceQuestion ignored -> "MULTIPLE_CHOICE";
+			case TrueFalseQuestion ignored -> "TRUE_FALSE";
+			case ShortAnswerQuestion ignored -> "SHORT_ANSWER";
+		};
+	}
+
+	private static String promptOf(Question question) {
+		return switch (question) {
+			case MultipleChoiceQuestion value -> value.prompt();
+			case TrueFalseQuestion value -> value.statement();
+			case ShortAnswerQuestion value -> value.prompt();
+		};
+	}
+
+	private static String normalizePrompt(String prompt) {
+		return Normalizer.normalize(prompt, Normalizer.Form.NFKD)
+			.replaceAll("\\p{M}+", "")
+			.toLowerCase(Locale.ROOT)
+			.replaceAll("[^\\p{L}\\p{N}]+", " ")
+			.strip();
+	}
+
+	private record PreviousQuestion(String type, String prompt) {
 	}
 
 }

@@ -172,9 +172,11 @@ class SheetController {
 		model.addAttribute("subjectLabel", SubjectOptions.label(sheet.subject()));
 		model.addAttribute("needsVerification", sheet.status() == SheetStatus.TO_VERIFY);
 		model.addAttribute("canGenerateQuestions", sheet.status() == SheetStatus.VERIFIED);
-		model.addAttribute("revisionQuestions", questionQueryService.findAvailableForSheet(sheetId).stream()
+		List<QuestionView> revisionQuestions = questionQueryService.findAvailableForSheet(sheetId).stream()
 			.map(SheetController::toQuestionView)
-			.toList());
+			.toList();
+		model.addAttribute("revisionQuestions", revisionQuestions);
+		model.addAttribute("hasRevisionQuestions", !revisionQuestions.isEmpty());
 		return "sheet-detail";
 	}
 
@@ -190,17 +192,10 @@ class SheetController {
 		findSheet(sheetId);
 		try {
 			QuestionGenerationResult result = questionGenerationService.generateForSheet(sheetId);
-			if (result.alreadyGenerated()) {
-				redirectAttributes.addFlashAttribute(
-					"questionGenerationMessage", "Des questions existent déjà pour cette fiche ; aucune nouvelle "
-						+ "génération n'a été effectuée.");
-			}
-			else {
-				redirectAttributes.addFlashAttribute(
-					"questionGenerationMessage",
-					result.questions().size() + " question(s) créée(s), "
-						+ result.rejectedQuestions().size() + " rejetée(s).");
-			}
+			redirectAttributes.addFlashAttribute(
+				"questionGenerationMessage",
+				"Nouvelle série : " + result.questions().size() + " question(s) créée(s), "
+					+ result.rejectedQuestions().size() + " rejetée(s).");
 			if (!result.rejectedQuestions().isEmpty()) {
 				redirectAttributes.addFlashAttribute("rejectedQuestions", result.rejectedQuestions());
 			}
