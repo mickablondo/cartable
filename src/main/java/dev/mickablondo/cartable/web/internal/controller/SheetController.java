@@ -34,6 +34,7 @@ import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import dev.mickablondo.cartable.web.internal.view.QuestionView;
 import dev.mickablondo.cartable.web.internal.view.QuestionOptionView;
+import dev.mickablondo.cartable.web.internal.view.SheetSubjectGroupView;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -79,8 +80,14 @@ class SheetController {
 
 	@GetMapping("/sheets")
 	String list(Model model) {
-		model.addAttribute("sheets", sheetQueryService.findAll());
-		model.addAttribute("subjectLabels", SubjectOptions.labels());
+		var sheets = sheetQueryService.findAll();
+		var sheetGroups = SubjectOptions.all().stream()
+			.map(option -> new SheetSubjectGroupView(option.label(), sheets.stream()
+				.filter(sheet -> sheet.subject() == option.value())
+				.toList()))
+			.filter(group -> !group.sheets().isEmpty())
+			.toList();
+		model.addAttribute("sheetGroups", sheetGroups);
 		return "sheet-list";
 	}
 

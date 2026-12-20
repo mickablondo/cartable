@@ -4,17 +4,23 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.exception.CourseImportException;
 import dev.mickablondo.cartable.course.model.CourseImportResult;
 import dev.mickablondo.cartable.course.api.CourseImportService;
+import dev.mickablondo.cartable.course.api.CourseQueryService;
 import dev.mickablondo.cartable.course.model.CoursePageImage;
 import dev.mickablondo.cartable.course.model.CoursePageReview;
 import dev.mickablondo.cartable.course.exception.CourseReviewException;
+import dev.mickablondo.cartable.course.model.CourseStatus;
+import dev.mickablondo.cartable.course.model.CourseSummary;
 import dev.mickablondo.cartable.course.api.CourseReviewService;
 import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.web.internal.view.CourseSubjectGroupView;
+import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -33,14 +39,45 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 class CourseController {
 
 	private static final Logger logger = LoggerFactory.getLogger(CourseController.class);
-	private static final String REDIRECT_HOME = "redirect:/";
+	private static final String REDIRECT_COURSES = "redirect:/courses";
+	private static final String REDIRECT_COURSE_IMPORT = "redirect:/courses/import";
 
 	private final CourseImportService courseImportService;
+	private final CourseQueryService courseQueryService;
 	private final CourseReviewService courseReviewService;
 
-	CourseController(CourseImportService courseImportService, CourseReviewService courseReviewService) {
+	CourseController(
+			CourseImportService courseImportService,
+			CourseQueryService courseQueryService,
+			CourseReviewService courseReviewService) {
 		this.courseImportService = courseImportService;
+		this.courseQueryService = courseQueryService;
 		this.courseReviewService = courseReviewService;
+	}
+
+	@GetMapping("/courses")
+	String listCourses(Model model) {
+		List<CourseSummary> courses = courseQueryService.findAll();
+		List<CourseSubjectGroupView> courseGroups = SubjectOptions.all().stream()
+			.map(option -> new CourseSubjectGroupView(
+				option.label(),
+				courses.stream()
+					.filter(course -> course.subject() == option.value())
+					.sorted(Comparator.comparing(CourseSummary::importedAt).reversed())
+					.toList()))
+			.filter(group -> !group.courses().isEmpty())
+			.toList();
+		model.addAttribute("courseGroups", courseGroups);
+		model.addAttribute("hasCoursesInProgress", courses.stream().anyMatch(course ->
+			List.of(CourseStatus.IMPORTED, CourseStatus.TEXT_EXTRACTION_IN_PROGRESS, CourseStatus.VALIDATED)
+				.contains(course.status())));
+		return "course-list";
+	}
+
+	@GetMapping("/courses/import")
+	String importForm(Model model) {
+		model.addAttribute("subjects", SubjectOptions.all());
+		return "course-import";
 	}
 
 	@GetMapping("/courses/{courseId}/review")
@@ -56,7 +93,7 @@ class CourseController {
 		}
 		catch (CourseReviewException exception) {
 			redirectAttributes.addFlashAttribute("reviewError", exception.getMessage());
-			return REDIRECT_HOME;
+			return REDIRECT_COURSES;
 		}
 	}
 
@@ -96,7 +133,7 @@ class CourseController {
 		catch (CourseReviewException exception) {
 			redirectAttributes.addFlashAttribute("reviewError", exception.getMessage());
 		}
-		return REDIRECT_HOME;
+		return REDIRECT_COURSES;
 	}
 
 	@PostMapping("/courses")
@@ -106,11 +143,11 @@ class CourseController {
 			RedirectAttributes redirectAttributes) {
 		if (files == null || files.isEmpty() || files.stream().anyMatch(MultipartFile::isEmpty)) {
 			redirectAttributes.addFlashAttribute("importError", "Choisissez au moins un fichier de cours.");
-			return REDIRECT_HOME;
+			return REDIRECT_COURSE_IMPORT;
 		}
 		if (subject == null) {
 			redirectAttributes.addFlashAttribute("importError", "Choisissez la matière du cours.");
-			return REDIRECT_HOME;
+			return REDIRECT_COURSE_IMPORT;
 		}
 
 		List<Path> temporaryFiles = new ArrayList<>();
@@ -119,7 +156,7 @@ class CourseController {
 				String fileName = safeFileName(file.getOriginalFilename());
 				if (fileName == null) {
 					redirectAttributes.addFlashAttribute("importError", "Le nom d'un fichier est invalide.");
-					return REDIRECT_HOME;
+					return REDIRECT_COURSE_IMPORT;
 				}
 
 				Path temporaryDirectory = Files.createTempDirectory("cartable-course-upload-");
@@ -139,18 +176,20 @@ class CourseController {
 		}
 		catch (CourseImportException exception) {
 			redirectAttributes.addFlashAttribute("importError", exception.getMessage());
+			return REDIRECT_COURSE_IMPORT;
 		}
 		catch (IOException exception) {
 			redirectAttributes.addFlashAttribute(
 				"importError", "Impossible de lire le fichier transmis. Réessayez avec un autre fichier.");
 			logger.warn("Impossible de traiter le fichier de cours téléversé.", exception);
+			return REDIRECT_COURSE_IMPORT;
 		}
 		finally {
 			for (Path temporaryFile : temporaryFiles) {
 				deleteTemporaryUpload(temporaryFile, temporaryFile.getParent());
 			}
 		}
-		return REDIRECT_HOME;
+		return REDIRECT_COURSES;
 	}
 
 	private static String safeFileName(String originalFilename) {

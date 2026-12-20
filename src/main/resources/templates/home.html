@@ -2,93 +2,32 @@
 <html lang="fr">
 <head>
     <th:block th:replace="~{fragments/layout :: head('Accueil')}"></th:block>
-    <meta th:if="${hasCoursesInProgress}" http-equiv="refresh" content="10">
 </head>
 <body>
 <a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
 <header th:replace="~{fragments/layout :: navigation}"></header>
 <main id="main-content" class="container page-content">
     <h1>Réviser avec ses cours</h1>
-    <p class="page-intro">Importez vos cours, préparez des fiches et révisez à votre rythme.</p>
+    <p class="page-intro">Choisissez une rubrique pour importer vos cours, retrouver vos fiches ou réviser.</p>
 
-    <section aria-labelledby="course-import-title">
-        <h2 id="course-import-title">Importer un cours</h2>
-        <p>La taille maximale du fichier est de 25 Mo.</p>
-        <div th:if="${importSuccess}">
-            <p th:replace="~{fragments/components :: message(${importSuccess}, 'success')}"></p>
-        </div>
-        <div th:if="${importError}">
-            <p th:replace="~{fragments/components :: message(${importError}, 'error')}"></p>
-        </div>
-        <div th:if="${reviewSuccess}">
-            <p th:replace="~{fragments/components :: message(${reviewSuccess}, 'success')}"></p>
-        </div>
-        <div th:if="${reviewError}">
-            <p th:replace="~{fragments/components :: message(${reviewError}, 'error')}"></p>
-        </div>
-        <div th:if="${hasCoursesInProgress}">
-            <p th:replace="~{fragments/components :: waiting('Traitement du cours en cours.')}"></p>
-        </div>
-        <form method="post" action="/courses" enctype="multipart/form-data">
-            <label for="course-file">Fichier(s) du cours (PDF, Word ou images JPEG, PNG et WebP)</label>
-            <input id="course-file" type="file" name="file"
-                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" multiple required>
-            <p>Choisissez un PDF ou Word, ou ajoutez les images en une ou plusieurs sélections ; vous pourrez ensuite régler leur ordre.</p>
-            <ol id="course-file-order" aria-live="polite"></ol>
-            <p id="course-file-error" role="alert"></p>
-
-            <div th:replace="~{fragments/components :: selectField(
-                'Matière', 'course-subject', 'subject', ${subjects}, null, 'Choisir une matière', true)}"></div>
-
-            <button th:replace="~{fragments/components :: button('Importer le cours', 'primary', 'submit')}"></button>
-        </form>
-    </section>
-
-    <section aria-labelledby="imported-courses-title">
-        <h2 id="imported-courses-title">Cours importés</h2>
-        <p th:if="${hasCoursesInProgress}" role="status">
-            Cette page s’actualise automatiquement toutes les 10 secondes pendant le traitement.
-        </p>
-        <p><a href="/">Actualiser l’état des cours</a></p>
-        <p th:if="${#lists.isEmpty(courses)}">Aucun cours importé pour le moment.</p>
-        <div class="course-list" th:unless="${#lists.isEmpty(courses)}">
-            <article class="course-card" th:each="course : ${courses}">
-                <header>
-                    <h3 th:text="${course.fileName}"></h3>
-                    <span th:class="${'status-badge ' + (course.status.name() == 'FAILED' ? 'status-error'
-                        : (course.status.name() == 'TEXT_TO_REVIEW' ? 'status-warning'
-                        : (course.status.name() == 'INDEXED' ? 'status-success' : 'status-info')))}"
-                          th:text="${course.requiresImageReading and course.status.name() == 'IMPORTED'
-                            ? 'Lecture d’images requise — en attente' : course.status.label()}"></span>
-                </header>
-                <p><strong>Matière :</strong> <span th:text="${subjectLabels[course.subject]}"></span></p>
-                <p><strong>Importé le :</strong> <time th:text="${course.importedAt}"></time></p>
-                <div th:if="${course.status.name() == 'TEXT_EXTRACTION_IN_PROGRESS'}">
-                    <p th:replace="~{fragments/components :: waiting('Extraction du texte en cours.')}"></p>
-                </div>
-                <p th:if="${course.status.name() == 'TEXT_TO_REVIEW'}">
-                    <a th:if="${course.status.name() == 'TEXT_TO_REVIEW'}"
-                       th:href="@{/courses/{courseId}/review(courseId=${course.id})}">
-                        Relire et valider le texte
-                    </a>
-                </p>
-                <p th:if="${course.totalPages > 0}"
-                   th:text="${'Pages traitées : ' + course.processedPages + ' / ' + course.totalPages}"></p>
-                <div th:if="${course.failureMessage}">
-                    <p th:replace="~{fragments/components :: message(${course.failureMessage}, 'error')}"></p>
-                </div>
-            </article>
-        </div>
-    </section>
-
-    <section class="card-grid" aria-label="Actions principales">
+    <section class="card-grid" aria-label="Rubriques de Cartable">
+        <article th:replace="~{fragments/components :: card(
+            'Importer un cours',
+            'Ajoutez un cours en PDF, Word ou images.',
+            '/courses/import',
+            'Importer un cours')}"></article>
+        <article th:replace="~{fragments/components :: card(
+            'Mes cours',
+            'Retrouvez les cours importés et suivez leur traitement.',
+            '/courses',
+            'Afficher mes cours')}"></article>
         <article th:replace="~{fragments/components :: card(
             'Créer une fiche de révision',
             'Choisissez la matière et le thème de la fiche.',
             '/sheets/new',
             'Demander une fiche')}"></article>
         <article th:replace="~{fragments/components :: card(
-            'Retrouver mes fiches',
+            'Mes fiches',
             'Consultez toutes vos fiches, à vérifier ou validées.',
             '/sheets',
             'Afficher mes fiches')}"></article>
@@ -97,89 +36,13 @@
             'Répondez aux questions des fiches vérifiées.',
             '/revision',
             'Démarrer une séance')}"></article>
-    </section>
-
-    <section>
-        <h2>Référentiel officiel</h2>
-        <form method="post" action="/references/update">
-            <button th:replace="~{fragments/components :: button(
-                'Mettre à jour le référentiel', 'secondary', 'submit')}"></button>
-        </form>
-        <div th:if="${referenceUpdateReport != null}" role="status">
-            <p th:text="${referenceUpdateReport.updatedDocuments + ' document(s) mis à jour, '
-                + referenceUpdateReport.unchangedDocuments + ' inchangé(s), '
-                + referenceUpdateReport.indexedChunks + ' passage(s) indexé(s).'}"></p>
-            <p th:if="${#lists.isEmpty(referenceUpdateReport.issues)}">Aucune erreur.</p>
-            <h3 th:unless="${#lists.isEmpty(referenceUpdateReport.issues)}">Documents à vérifier</h3>
-            <ul th:unless="${#lists.isEmpty(referenceUpdateReport.issues)}">
-                <li th:each="issue : ${referenceUpdateReport.issues}">
-                    <strong th:text="${issue.documentId}"></strong>
-                    (<a th:href="${issue.pdfUrl}" th:text="${issue.pdfUrl}"></a>) :
-                    <span th:text="${issue.reason}"></span>
-                    <span th:if="${issue.localPdfUsed}">Le PDF local a été utilisé.</span>
-                </li>
-            </ul>
-        </div>
+        <article th:replace="~{fragments/components :: card(
+            'Référentiel officiel',
+            'Mettez à jour les documents officiels utilisés en complément des cours.',
+            '/references',
+            'Gérer le référentiel')}"></article>
     </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script>
-    const fileInput = document.getElementById("course-file");
-    const fileOrder = document.getElementById("course-file-order");
-    const fileError = document.getElementById("course-file-error");
-    let selectedFiles = [];
-
-    function updateSelectedFiles() {
-        const transfer = new DataTransfer();
-        selectedFiles.forEach(file => transfer.items.add(file));
-        fileInput.files = transfer.files;
-    }
-
-    function renderFileOrder() {
-        fileOrder.replaceChildren();
-        selectedFiles.forEach((file, index) => {
-            const item = document.createElement("li");
-            item.append(document.createTextNode(file.name + " "));
-            for (const control of [
-                {label: "Monter", offset: -1},
-                {label: "Descendre", offset: 1}
-            ]) {
-                const label = control.label;
-                const offset = control.offset;
-                const button = document.createElement("button");
-                button.type = "button";
-                button.textContent = label;
-                button.setAttribute("aria-label", `Déplacer ${file.name} ${label.toLowerCase()}`);
-                button.disabled = index + offset < 0 || index + offset >= selectedFiles.length;
-                button.addEventListener("click", () => {
-                    const otherIndex = index + offset;
-                    const currentFile = selectedFiles[index];
-                    selectedFiles[index] = selectedFiles[otherIndex];
-                    selectedFiles[otherIndex] = currentFile;
-                    updateSelectedFiles();
-                    renderFileOrder();
-                });
-                item.append(button, document.createTextNode(" "));
-            }
-            fileOrder.append(item);
-        });
-
-        const hasNonImage = selectedFiles.some(file => !/\.(jpe?g|png|webp)$/i.test(file.name));
-        const invalidSelection = selectedFiles.length > 1 && hasNonImage;
-        fileInput.setCustomValidity(invalidSelection
-            ? "Choisissez un seul PDF ou document Word, ou plusieurs images uniquement."
-            : "");
-        fileError.textContent = invalidSelection
-            ? "Pour un cours de plusieurs pages, sélectionnez uniquement des images."
-            : "";
-    }
-
-    fileInput.addEventListener("change", () => {
-        const newlySelectedFiles = Array.from(fileInput.files);
-        selectedFiles = [...selectedFiles, ...newlySelectedFiles];
-        updateSelectedFiles();
-        renderFileOrder();
-    });
-</script>
 </body>
 </html>

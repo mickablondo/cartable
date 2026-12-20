@@ -12,18 +12,39 @@
 <header th:fragment="navigation" class="site-header">
     <nav class="container" aria-label="Navigation principale">
         <ul>
-            <li><a href="/" class="brand"><strong>Cartable</strong></a></li>
+            <li>
+                <a href="/" class="brand">
+                    <img class="brand-logo" th:src="@{/logo_court.svg}" alt="">
+                    <strong>Cartable</strong>
+                </a>
+            </li>
         </ul>
         <ul>
             <li><a href="/">Accueil</a></li>
-            <li><a href="/sheets">Mes fiches</a></li>
-            <li><a href="/sheets/new">Créer une fiche</a></li>
+            <li>
+                <details class="dropdown nav-dropdown">
+                    <summary>Cours</summary>
+                    <ul>
+                        <li><a href="/courses">Mes cours</a></li>
+                        <li><a href="/courses/import">Importer un cours</a></li>
+                    </ul>
+                </details>
+            </li>
+            <li>
+                <details class="dropdown nav-dropdown">
+                    <summary>Fiches</summary>
+                    <ul>
+                        <li><a href="/sheets">Mes fiches</a></li>
+                        <li><a href="/sheets/new">Créer une fiche</a></li>
+                    </ul>
+                </details>
+            </li>
             <li><a href="/revision">Réviser</a></li>
         </ul>
     </nav>
 </header>
 <footer th:fragment="footer" class="site-footer container">
-    <small>Cartable — fiches de révision pour le brevet</small>
+    <small>© 2026 <a href="https://github.com/mickablondo">Mickaël Blondeau</a> · Cartable — fiches de révision pour le brevet</small>
 </footer>
 </body>
 </html>

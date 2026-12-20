@@ -3,40 +3,96 @@
     --pico-primary-hover: #105347;
     --pico-primary-focus: rgba(23, 107, 91, 0.25);
     --pico-primary-inverse: #fff;
-    --cartable-border: #b7c3c0;
-    --cartable-surface: #f3f7f6;
+    --cartable-border: #d7e1de;
+    --cartable-surface: #f1f6f4;
+    --cartable-page: #f7f9f8;
+    --cartable-shadow: 0 0.25rem 1rem rgba(24, 53, 46, 0.06);
 }
 
 body {
+    background: var(--cartable-page);
     min-height: 100vh;
 }
 
 .site-header {
+    background: #fff;
     border-bottom: 1px solid var(--cartable-border);
     margin-bottom: 1.5rem;
 }
 
 .site-header nav,
 .site-footer {
-    padding-block: 0.35rem;
+    padding-block: 0.65rem;
 }
 
 .brand {
+    align-items: center;
+    display: inline-flex;
     font-size: 1.25rem;
+    gap: 0.6rem;
     text-decoration: none;
+}
+
+.brand-logo {
+    border-radius: 0.55rem;
+    display: block;
+    height: 2.5rem;
+    object-fit: cover;
+    width: 2.5rem;
+}
+
+.site-header nav ul:last-child a {
+    border-radius: 0.5rem;
+    display: inline-block;
+    padding: 0.4rem 0.65rem;
+    text-decoration: none;
+}
+
+.site-header nav details.nav-dropdown > summary:not([role]) {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 0.5rem;
+    color: var(--pico-primary);
+    display: inline-flex;
+    height: auto;
+    line-height: inherit;
+    padding: 0.4rem 0.65rem;
+}
+
+.site-header nav details.nav-dropdown > summary::after {
+    float: none;
+    height: 0.7rem;
+    margin-inline-start: 0.3rem;
+    width: 0.7rem;
+    background-size: 0.7rem auto;
+}
+
+.site-header nav ul:last-child a:hover,
+.site-header nav ul:last-child a:focus-visible,
+.site-header nav details.nav-dropdown > summary:hover,
+.site-header nav details.nav-dropdown > summary:focus-visible {
+    background: var(--cartable-surface);
+    color: var(--pico-primary-hover);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
 }
 
 .site-footer {
     border-top: 1px solid var(--cartable-border);
     margin-top: 3rem;
     padding-block: 1rem;
+    text-align: center;
 }
 
 .page-content {
     max-width: 68rem;
+    padding-block: 0.5rem;
 }
 
 .page-intro {
+    color: #43534f;
+    font-size: 1.1rem;
     margin-bottom: 1.5rem;
 }
 
@@ -64,7 +120,16 @@ body {
 }
 
 .action-card {
+    background: #fff;
+    border: 1px solid var(--cartable-border);
+    box-shadow: var(--cartable-shadow);
     margin: 0;
+    transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.action-card:hover {
+    box-shadow: 0 0.5rem 1.4rem rgba(24, 53, 46, 0.1);
+    transform: translateY(-2px);
 }
 
 .action-card header h2 {
@@ -135,6 +200,56 @@ body {
     color: #fff;
 }
 
+.button-danger {
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    margin-bottom: 0;
+    padding: 0.45rem 0.8rem;
+    width: auto;
+}
+
+.icon-button {
+    align-items: center;
+    display: inline-flex;
+    height: 2.25rem;
+    justify-content: center;
+    padding: 0;
+    width: 2.25rem;
+}
+
+.icon-button svg {
+    height: 1.15rem;
+    width: 1.15rem;
+}
+
+.sheet-card-header-actions {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.sheet-card-header-actions form {
+    margin: 0;
+}
+
+.sheet-card-header-actions .icon-button {
+    background: transparent;
+    border-color: transparent;
+    color: #9c2520;
+}
+
+.sheet-card-header-actions .icon-button:is(:hover, :focus-visible) {
+    background: #fde9e7;
+    border-color: #9c2520;
+    color: #75221b;
+}
+
+.sheet-card-header-actions .icon-button:focus-visible {
+    outline: 3px solid rgba(156, 37, 32, 0.3);
+    outline-offset: 2px;
+}
+
 .button-danger:is(:hover, :focus) {
     background-color: #761b17;
     border-color: #761b17;
@@ -200,12 +315,24 @@ body {
 }
 
 .course-card {
+    background: #fff;
+    border: 1px solid var(--cartable-border);
+    box-shadow: var(--cartable-shadow);
     overflow-wrap: anywhere;
 }
 
 .sheet-card {
+    background: #fff;
+    border: 1px solid var(--cartable-border);
+    box-shadow: var(--cartable-shadow);
     margin: 0;
     overflow-wrap: anywhere;
+    transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.sheet-card:hover {
+    box-shadow: 0 0.5rem 1.4rem rgba(24, 53, 46, 0.1);
+    transform: translateY(-2px);
 }
 
 .sheet-card header {
@@ -232,6 +359,26 @@ body {
     margin-bottom: 0;
 }
 
+.sheet-list-action {
+    margin-top: 1.5rem;
+}
+
+.sheet-subject-group + .sheet-subject-group {
+    margin-top: 2rem;
+}
+
+.sheet-subject-group > h2 {
+    border-bottom: 1px solid var(--cartable-border);
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+}
+
+.sheet-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 0;
+}
+
 .course-card header {
     display: flex;
     flex-wrap: wrap;
@@ -241,6 +388,17 @@ body {
 
 .course-card h3 {
     margin-bottom: 0;
+}
+
+.course-subject-group + .course-subject-group {
+    margin-top: 2rem;
+}
+
+.course-subject-group > h2 {
+    border-bottom: 1px solid var(--cartable-border);
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
 }
 
 .review-page-image {
@@ -282,6 +440,18 @@ body {
     background: #fff;
     outline: 3px solid var(--pico-primary);
     top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .action-card,
+    .sheet-card {
+        transition: none;
+    }
+
+    .action-card:hover,
+    .sheet-card:hover {
+        transform: none;
+    }
 }
 
 @media (max-width: 48rem) {
