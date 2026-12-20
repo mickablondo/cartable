@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Mes fiches')}"></th:block>
+</head>
+<body>
+<a class="keyboard-skip-link" href="#main-content">Aller au contenu</a>
+<header th:replace="~{fragments/layout :: navigation}"></header>
+<main id="main-content" class="container page-content">
+    <h1>Mes fiches</h1>
+    <p class="page-intro">Retrouvez toutes les fiches créées, qu’elles soient à vérifier ou validées.</p>
+
+    <div th:if="${sheetDeleted}">
+        <p th:replace="~{fragments/components :: message(${sheetDeleted}, 'success')}"></p>
+    </div>
+    <p th:if="${#lists.isEmpty(sheets)}">Aucune fiche créée pour le moment.</p>
+    <div class="sheet-list" th:unless="${#lists.isEmpty(sheets)}">
+        <article class="sheet-card" th:each="sheet : ${sheets}">
+            <header>
+                <h2>
+                    <a th:href="@{/sheets/{sheetId}(sheetId=${sheet.id})}" th:text="${sheet.theme}"></a>
+                </h2>
+                <span th:class="${'status-badge ' + (sheet.status.name() == 'VERIFIED'
+                    ? 'status-success' : 'status-warning')}"
+                      th:text="${sheet.status.name() == 'VERIFIED' ? 'Validée' : 'À vérifier'}"></span>
+            </header>
+            <p><strong>Matière :</strong> <span th:text="${subjectLabels[sheet.subject]}"></span></p>
+            <p><strong>Type :</strong> <span th:text="${sheet.sheetType}"></span></p>
+            <div class="sheet-card-actions">
+                <a th:href="@{/sheets/{sheetId}(sheetId=${sheet.id})}">Ouvrir la fiche</a>
+                <form th:action="@{/sheets/{sheetId}/delete(sheetId=${sheet.id})}" method="post"
+                      onsubmit="return confirm('Supprimer définitivement cette fiche ? Ses questions associées ne seront plus proposées.');">
+                    <button th:replace="~{fragments/components :: button('Supprimer cette fiche', 'danger', 'submit')}"></button>
+                </form>
+            </div>
+        </article>
+    </div>
+    <p><a href="/sheets/new" role="button">Créer une fiche</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

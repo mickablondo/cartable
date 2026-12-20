@@ -42,6 +42,7 @@ import dev.mickablondo.cartable.sheet.internal.model.generic.SheetCourseContent;
 import dev.mickablondo.cartable.sheet.model.SheetDefinition;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
+import dev.mickablondo.cartable.sheet.api.SheetLifecycleService;
 import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
 import dev.mickablondo.cartable.sheet.model.SheetKnowledgeOrigin;
 import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
@@ -49,6 +50,7 @@ import dev.mickablondo.cartable.sheet.api.SheetQueryService;
 import dev.mickablondo.cartable.sheet.model.SheetSource;
 import dev.mickablondo.cartable.sheet.model.SheetStatement;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
+import dev.mickablondo.cartable.sheet.model.SheetSummary;
 import dev.mickablondo.cartable.sheet.api.SheetVerificationService;
 import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
@@ -68,6 +70,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -105,6 +108,9 @@ class CourseAndSheetControllerTests {
 
 	@MockitoBean
 	private SheetGenerationService sheetGenerationService;
+
+	@MockitoBean
+	private SheetLifecycleService sheetLifecycleService;
 
 	@MockitoBean
 	private SheetQueryService sheetQueryService;
@@ -246,6 +252,53 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Type de fiche")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fiche générique")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Thème")));
+	}
+
+	@Test
+	void listsSheetsWithEveryVerificationStatus() throws Exception {
+		UUID unverifiedId = UUID.randomUUID();
+		UUID verifiedId = UUID.randomUUID();
+		when(sheetQueryService.findAll()).thenReturn(List.of(
+			new SheetSummary(unverifiedId, Subject.MATHEMATICS, "Géométrie", "GENERIC",
+				SheetStatus.TO_VERIFY, Instant.parse("2026-11-15T10:00:00Z")),
+			new SheetSummary(verifiedId, Subject.FRENCH, "Accords", "FRENCH_GRAMMAR",
+				SheetStatus.VERIFIED, Instant.parse("2026-11-16T10:00:00Z"))));
+
+		mockMvc.perform(get("/sheets"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("sheet-list"))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Géométrie")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Accords")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Mathématiques")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Français")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("À vérifier")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Validée")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("/sheets/" + unverifiedId)))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("/sheets/" + verifiedId)))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Supprimer cette fiche")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Supprimer définitivement cette fiche")));
+	}
+
+	@Test
+	void deletesSheetAndReturnsToTheSheetList() throws Exception {
+		UUID sheetId = UUID.randomUUID();
+
+		mockMvc.perform(post("/sheets/{sheetId}/delete", sheetId))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/sheets"))
+			.andExpect(flash().attribute("sheetDeleted", "La fiche a été supprimée."));
+
+		verify(sheetLifecycleService).delete(sheetId);
+	}
+
+	@Test
+	void reportsNotFoundWhenDeletingAMissingSheet() throws Exception {
+		UUID sheetId = UUID.randomUUID();
+		doThrow(new IllegalArgumentException("Aucune fiche ne correspond à cet identifiant."))
+			.when(sheetLifecycleService).delete(sheetId);
+
+		mockMvc.perform(post("/sheets/{sheetId}/delete", sheetId))
+			.andExpect(status().isNotFound());
 	}
 
 	@Test
