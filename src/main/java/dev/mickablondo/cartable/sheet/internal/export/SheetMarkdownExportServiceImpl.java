@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.sheet.model.Sheet;
@@ -158,13 +157,11 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 				if (formula.requiresVerification()) {
 					markdown.append(" [formule à vérifier]");
 				}
-				markdown.append(" — ").append(requiredText(formula.explanation())).append(" ")
-					.append(citations(formula.sourceIds(), sources)).append('\n');
+				markdown.append(" — ").append(requiredText(formula.explanation())).append('\n');
 				for (PhysicsChemistryQuantity quantity : formula.quantities()) {
 					markdown.append("  - **").append(requiredText(quantity.symbol())).append("** (")
 						.append(requiredText(quantity.name())).append("), unité : ")
-						.append(requiredText(quantity.unit())).append(" ")
-						.append(citations(quantity.sourceIds(), sources)).append('\n');
+						.append(requiredText(quantity.unit())).append('\n');
 				}
 			}
 			markdown.append('\n');
@@ -184,20 +181,17 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Structures\n\n");
 			for (LifeEarthStructure structure : sheet.structures()) {
 				markdown.append("- **").append(requiredText(structure.name())).append("** — ")
-					.append(requiredText(structure.role())).append(" ")
-					.append(citations(structure.sourceIds(), sources)).append('\n');
+					.append(requiredText(structure.role())).append('\n');
 			}
 			markdown.append('\n');
 		}
 		if (!sheet.processes().isEmpty()) {
 			markdown.append("### Processus\n\n");
 			for (LifeEarthProcess process : sheet.processes()) {
-				markdown.append("**").append(requiredText(process.name())).append("** ")
-					.append(citations(process.sourceIds(), sources)).append("\n\n");
+				markdown.append("**").append(requiredText(process.name())).append("**\n\n");
 				for (int index = 0; index < process.steps().size(); index++) {
 					SheetStatement step = process.steps().get(index);
-					markdown.append(index + 1).append(". ").append(requiredText(step.text())).append(" ")
-						.append(citations(step.sourceIds(), sources)).append('\n');
+					markdown.append(index + 1).append(". ").append(requiredText(step.text())).append('\n');
 				}
 				markdown.append('\n');
 			}
@@ -223,8 +217,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Fonctions\n\n");
 			for (TechnologyFunction function : sheet.functions()) {
 				markdown.append("- **").append(requiredText(function.name())).append("** — ")
-					.append(requiredText(function.description())).append(" ")
-					.append(citations(function.sourceIds(), sources)).append('\n');
+					.append(requiredText(function.description())).append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -232,8 +225,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Composants\n\n");
 			for (TechnologyComponent component : sheet.components()) {
 				markdown.append("- **").append(requiredText(component.name())).append("** — ")
-					.append(requiredText(component.role())).append(" ")
-					.append(citations(component.sourceIds(), sources)).append('\n');
+					.append(requiredText(component.role())).append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -252,8 +244,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		if (!sheet.examples().isEmpty()) {
 			markdown.append("### Exemples du cours\n\n");
-			sheet.examples().forEach(example -> markdown.append("- ").append(requiredText(example.text()))
-				.append(" ").append(citations(example.sourceIds(), sources)).append('\n'));
+			sheet.examples().forEach(example -> markdown.append("- ").append(requiredText(example.text())).append('\n'));
 			markdown.append('\n');
 		}
 		appendStatements(markdown, "### Exceptions", sheet.exceptions(), sources);
@@ -274,8 +265,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Personnages\n\n");
 			for (FrenchWorkCharacter character : sheet.characters()) {
 				markdown.append("- **").append(requiredText(character.name())).append("** — ")
-					.append(requiredText(character.description())).append(" ")
-					.append(citations(character.sourceIds(), sources)).append('\n');
+					.append(requiredText(character.description())).append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -285,7 +275,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Citations courtes\n\n");
 			for (FrenchWorkQuote quote : sheet.quotes()) {
 				markdown.append("- « ").append(requiredText(quote.text())).append(" » ")
-					.append(citations(quote.sourceIds(), sources)).append('\n');
+					.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -301,8 +291,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Étapes\n\n");
 			for (int index = 0; index < sheet.steps().size(); index++) {
 				FrenchMethodStep step = sheet.steps().get(index);
-				markdown.append(index + 1).append(". ").append(requiredText(step.instruction())).append(" ")
-					.append(citations(step.sourceIds(), sources)).append('\n');
+				markdown.append(index + 1).append(". ").append(requiredText(step.instruction())).append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -348,8 +337,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Propriétés\n\n");
 		for (MathProperty property : properties) {
 			markdown.append("- **").append(requiredText(property.name())).append("** — ")
-				.append(requiredText(property.statement())).append(" ")
-				.append(citations(property.sourceIds(), sources)).append('\n');
+				.append(requiredText(property.statement())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -362,8 +350,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Théorèmes\n\n");
 		for (MathTheorem theorem : theorems) {
 			markdown.append("- **").append(requiredText(theorem.name())).append("** — ")
-				.append(requiredText(theorem.statement())).append(" ")
-				.append(citations(theorem.sourceIds(), sources)).append('\n');
+				.append(requiredText(theorem.statement())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -382,8 +369,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			if (formula.requiresVerification()) {
 				markdown.append(" [formule à vérifier]");
 			}
-			markdown.append(" — ").append(requiredText(formula.explanation())).append(" ")
-				.append(citations(formula.sourceIds(), sources)).append('\n');
+			markdown.append(" — ").append(requiredText(formula.explanation())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -395,8 +381,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Méthodes\n\n");
 		for (MathMethod method : methods) {
-			markdown.append("**").append(requiredText(method.name())).append("** ")
-				.append(citations(method.sourceIds(), sources)).append("\n\n");
+			markdown.append("**").append(requiredText(method.name())).append("**\n\n");
 			for (int index = 0; index < method.steps().size(); index++) {
 				markdown.append(index + 1).append(". ").append(requiredText(method.steps().get(index))).append('\n');
 			}
@@ -412,8 +397,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Erreurs fréquentes\n\n");
 		for (MathCommonError error : errors) {
 			markdown.append("- **Erreur :** ").append(requiredText(error.error()))
-				.append(" **Correction :** ").append(requiredText(error.correction())).append(" ")
-				.append(citations(error.sourceIds(), sources)).append('\n');
+				.append(" **Correction :** ").append(requiredText(error.correction())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -425,8 +409,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Exemples du cours\n\n");
 		for (MathExample example : examples) {
-			markdown.append("- ").append(requiredText(example.text())).append(" ")
-				.append(citations(example.sourceIds(), sources)).append('\n');
+			markdown.append("- ").append(requiredText(example.text())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -439,8 +422,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Chronologie\n\n");
 		for (HistoryGeographyEvent event : events) {
 			markdown.append("- **").append(requiredText(event.date())).append("** — ")
-				.append(requiredText(event.event())).append(" ")
-				.append(citations(event.sourceIds(), sources)).append('\n');
+				.append(requiredText(event.event())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -453,8 +435,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Personnages\n\n");
 		for (HistoryGeographyCharacter character : characters) {
 			markdown.append("- **").append(requiredText(character.name())).append("** — ")
-				.append(requiredText(character.role())).append(" ")
-				.append(citations(character.sourceIds(), sources)).append('\n');
+				.append(requiredText(character.role())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -466,8 +447,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Repères spatiaux\n\n");
 		for (HistoryGeographyLandmark landmark : landmarks) {
-			markdown.append("- ").append(requiredText(landmark.place())).append(" ")
-				.append(citations(landmark.sourceIds(), sources)).append('\n');
+			markdown.append("- ").append(requiredText(landmark.place())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -497,8 +477,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append(heading).append("\n\n");
 		for (SheetStatement statement : statements) {
-			markdown.append("- ").append(requiredText(statement.text()))
-				.append(" ").append(citations(statement.sourceIds(), sources)).append('\n');
+			markdown.append("- ").append(requiredText(statement.text())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -514,8 +493,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append(heading).append("\n\n");
 		for (int index = 0; index < statements.size(); index++) {
 			SheetStatement statement = statements.get(index);
-			markdown.append(index + 1).append(". ").append(requiredText(statement.text()))
-				.append(" ").append(citations(statement.sourceIds(), sources)).append('\n');
+			markdown.append(index + 1).append(". ").append(requiredText(statement.text())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -538,8 +516,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append(heading).append("\n\n");
 		for (SheetDefinition definition : definitions) {
 			markdown.append("- **").append(requiredText(definition.term())).append("** — ")
-				.append(requiredText(definition.definition())).append(" ")
-				.append(citations(definition.sourceIds(), sources)).append('\n');
+				.append(requiredText(definition.definition())).append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -594,20 +571,6 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			}
 		}
 		return sources;
-	}
-
-	private static String citations(List<String> sourceIds, Map<String, SheetSource> sources) {
-		if (sourceIds == null || sourceIds.isEmpty()) {
-			throw new IllegalStateException("Un élément de la fiche ne cite aucune source.");
-		}
-		return sourceIds.stream()
-			.map(sourceId -> {
-				if (!sources.containsKey(sourceId)) {
-					throw new IllegalStateException("La source citée " + sourceId + " est absente de la fiche.");
-				}
-				return "[" + sourceId + "]";
-			})
-			.collect(Collectors.joining(" "));
 	}
 
 	private static String requiredText(String value) {

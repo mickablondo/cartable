@@ -434,7 +434,9 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("https://example.test/geometry")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("2025-09-01")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Valider")))
-			.andExpect(content().string(org.hamcrest.Matchers.containsString("Exporter en Markdown")));
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Exporter en Markdown")))
+			.andExpect(content().string(org.hamcrest.Matchers.not(
+				org.hamcrest.Matchers.containsString("source-reference"))));
 	}
 
 	@Test
