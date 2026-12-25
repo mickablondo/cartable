@@ -290,6 +290,17 @@ body {
     border-width: 2px;
 }
 
+.knowledge-text {
+    white-space: pre-line;
+}
+
+.sheet-diagram {
+    display: block;
+    margin-inline: auto;
+    max-width: 52rem;
+    width: 100%;
+}
+
 .question-actions,
 .form-actions {
     align-items: center;

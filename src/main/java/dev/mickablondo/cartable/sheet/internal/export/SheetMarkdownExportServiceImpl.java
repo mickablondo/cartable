@@ -54,13 +54,17 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			.append("**Statut :** ").append(sheet.status() == SheetStatus.VERIFIED ? "Vérifiée" : "À vérifier")
 			.append("\n\n");
 
+		markdown.append("![Carte des notions de la fiche](/sheets/")
+			.append(sheet.id()).append("/diagram.svg)\n\n");
 		Map<String, SheetSource> sources = indexSources(sheet.sources());
-		appendCourseContent(markdown, sheet, sources);
+		if (!sheet.sources().isEmpty()) {
+			appendCourseContent(markdown, sheet, sources);
+		}
 		if (sheet.degradationMessage() != null) {
 			markdown.append("## Contenu partiellement indisponible\n\n")
 				.append(sheet.degradationMessage()).append("\n\n");
 		}
-		appendGeneralKnowledge(markdown, sheet.generalKnowledge());
+		appendGeneralKnowledge(markdown, sheet.generalKnowledge(), sheet.sources().isEmpty());
 		appendLimitations(markdown, sheet.limitations());
 		appendSources(markdown, sheet.sources());
 		return markdown.toString();
@@ -471,17 +475,25 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append('\n');
 	}
 
-	private static void appendGeneralKnowledge(StringBuilder markdown, List<SheetGeneralKnowledge> items) {
+	private static void appendGeneralKnowledge(
+			StringBuilder markdown, List<SheetGeneralKnowledge> items, boolean modelOnly) {
 		if (items.isEmpty()) {
 			return;
 		}
-		markdown.append("## Complément de connaissances générales — à vérifier\n\n");
+		markdown.append(modelOnly
+			? "## Connaissances générales générées par le modèle — à vérifier\n\n"
+			: "## Complément de connaissances générales — à vérifier\n\n");
 		for (SheetGeneralKnowledge item : items) {
 			if (item.origin() == null) {
 				throw new IllegalStateException("Un élément du complément ne porte pas son origine.");
 			}
+			String[] lines = requiredText(item.text()).split("\\R", -1);
 			markdown.append("- **[").append(item.origin()).append("] — À vérifier** ")
-				.append(requiredText(item.text())).append('\n');
+				.append(lines[0]).append('\n');
+			for (int index = 1; index < lines.length; index++) {
+				markdown.append(lines[index].isBlank() ? "" : "  ")
+					.append(lines[index]).append('\n');
+			}
 		}
 		markdown.append('\n');
 	}
@@ -570,7 +582,7 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 
 	private static void appendSources(StringBuilder markdown, List<SheetSource> sourceList) {
 		if (sourceList.isEmpty()) {
-			throw new IllegalStateException("La fiche ne contient aucune source à exporter.");
+			return;
 		}
 		markdown.append("## Sources\n\n");
 		for (SheetSource source : sourceList) {

@@ -1,12 +1,15 @@
 package dev.mickablondo.cartable.sheet.internal.generation;
 
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import dev.mickablondo.cartable.course.model.CoursePassage;
@@ -36,7 +39,6 @@ import dev.mickablondo.cartable.sheet.model.math.MathMethod;
 import dev.mickablondo.cartable.sheet.model.math.MathProperty;
 import dev.mickablondo.cartable.sheet.model.MathSheet;
 import dev.mickablondo.cartable.sheet.model.math.MathTheorem;
-import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
@@ -84,6 +86,7 @@ import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologyCourse
 import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetContent;
 import dev.mickablondo.cartable.sheet.internal.model.technology.TechnologySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.common.KnowledgeOnlySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.common.SheetGeneralKnowledgeDraft;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
 import org.springframework.ai.chat.client.ChatClient;
@@ -106,6 +109,11 @@ import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 
 @Service
 class SheetGenerationServiceImpl implements SheetGenerationService {
+
+	private static final Set<String> GENERIC_THEME_TERMS = Set.of(
+		"theoreme", "theoremes", "notion", "notions", "formule", "formules", "methode", "methodes",
+		"calcul", "calculs", "exemple", "exemples", "chapitre", "cours",
+		"triangle", "triangles", "rectangle", "rectangles", "angle", "angles", "cote", "cotes");
 
 	private final CourseSearchService courseSearchService;
 	private final ReferenceSearchService referenceSearchService;
@@ -167,9 +175,11 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			: requestedSheetType.strip();
 		SheetVariantDefinition variant = variantRegistry.require(subject, sheetType);
 
-		List<CoursePassage> coursePassages = courseSearchService.search(theme, subject);
+		List<CoursePassage> coursePassages = courseSearchService.search(theme, subject).stream()
+			.filter(passage -> matchesTheme(theme, passage))
+			.toList();
 		if (coursePassages.isEmpty()) {
-			throw new NoCoursePassagesFoundException();
+			return generateKnowledgeOnly(theme, subject, variant);
 		}
 		List<ReferencePassage> referencePassages = referenceSearchService.search(theme, subject);
 		Map<String, SheetSource> sourceCatalog = new LinkedHashMap<>();
@@ -214,6 +224,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 
 		SheetCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -225,7 +242,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		Sheet sheet = new GenericSheet(
 			UUID.randomUUID(),
 			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
+			theme.strip(),
 			variant.sheetType(),
 			variant.schemaVersion(),
 			courseContent.keyConcepts(),
@@ -260,6 +277,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 		FrenchGrammarCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
 		Map<String, SheetSource> citedSources = new LinkedHashMap<>();
@@ -280,7 +304,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		requireFrenchSources(citedSources);
 		List<SheetGeneralKnowledge> generalKnowledge = validateGeneralKnowledge(draft.generalKnowledge());
 		FrenchGrammarSheet sheet = new FrenchGrammarSheet(
-			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
+			UUID.randomUUID(), subject, theme.strip(),
 			variant.sheetType(), variant.schemaVersion(), List.of(), rule, examples, exceptions, pitfalls,
 			generalKnowledge, requiredList(draft.limitations(), "Les limites sont absentes."),
 			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
@@ -309,6 +333,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			.entity(FrenchWorkSheetDraft.class);
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
 		}
 		FrenchWorkCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -342,7 +373,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		requireFrenchSources(citedSources);
 		List<SheetGeneralKnowledge> generalKnowledge = validateGeneralKnowledge(draft.generalKnowledge());
 		FrenchWorkSheet sheet = new FrenchWorkSheet(
-			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
+			UUID.randomUUID(), subject, theme.strip(),
 			variant.sheetType(), variant.schemaVersion(), List.of(), summary, characters, themes, techniques,
 			quotes, generalKnowledge, requiredList(draft.limitations(), "Les limites sont absentes."),
 			List.copyOf(citedSources.values()), dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
@@ -371,6 +402,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 		FrenchMethodCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
 		Map<String, SheetSource> citedSources = new LinkedHashMap<>();
@@ -388,7 +426,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		requireFrenchSources(citedSources);
 		List<SheetGeneralKnowledge> generalKnowledge = validateGeneralKnowledge(draft.generalKnowledge());
 		FrenchMethodSheet sheet = new FrenchMethodSheet(
-			UUID.randomUUID(), subject, requiredText(draft.theme(), "Le thème généré est vide."),
+			UUID.randomUUID(), subject, theme.strip(),
 			variant.sheetType(), variant.schemaVersion(), List.of(), steps, tips, generalKnowledge,
 			requiredList(draft.limitations(), "Les limites sont absentes."), List.copyOf(citedSources.values()),
 			dev.mickablondo.cartable.sheet.model.SheetStatus.TO_VERIFY, Instant.now());
@@ -515,6 +553,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 
 		HistoryGeographyCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -525,7 +570,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		HistoryGeographySheet sheet = new HistoryGeographySheet(
 			UUID.randomUUID(),
 			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
+			theme.strip(),
 			variant.sheetType(),
 			variant.schemaVersion(),
 			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
@@ -618,6 +663,12 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			if (draft == null) {
 				throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 			}
+			if (themeWasChanged(theme, draft.theme())) {
+				return generateKnowledgeOnly(theme, subject, variant);
+			}
+			if (hasNoCourseContent(draft.courseContent())) {
+				return generateKnowledgeOnly(theme, subject, variant);
+			}
 
 			MathCourseContent courseContent = requiredValue(
 				draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -640,7 +691,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 			sheet = new MathSheet(
 				UUID.randomUUID(),
 				subject,
-				requiredText(draft.theme(), "Le thème généré est vide."),
+				theme.strip(),
 				variant.sheetType(),
 				variant.schemaVersion(),
 				requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
@@ -730,7 +781,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		List<MathExample> proposedExamples = content.examples();
 		boolean examplesOmitted = proposedExamples == null;
 		for (MathExample example : proposedExamples == null ? List.<MathExample>of() : proposedExamples) {
-			if (example == null || example.text() == null || example.text().isBlank()) {
+			if (example.text() == null || example.text().isBlank()) {
 				examplesOmitted = true;
 				continue;
 			}
@@ -779,6 +830,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 
 		PhysicsChemistryCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -787,7 +845,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		PhysicsChemistrySheet sheet = new PhysicsChemistrySheet(
 			UUID.randomUUID(),
 			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
+			theme.strip(),
 			variant.sheetType(),
 			variant.schemaVersion(),
 			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
@@ -869,6 +927,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 
 		LifeEarthCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -876,7 +941,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		LifeEarthSciencesSheet sheet = new LifeEarthSciencesSheet(
 			UUID.randomUUID(),
 			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
+			theme.strip(),
 			variant.sheetType(),
 			variant.schemaVersion(),
 			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
@@ -940,6 +1005,13 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		if (draft == null) {
 			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
 		}
+		if (themeWasChanged(theme, draft.theme())) {
+			return generateKnowledgeOnly(theme, subject, variant);
+		}
+		if (hasNoCourseContent(draft.courseContent())) {
+			return saveKnowledgeOnly(
+				theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+		}
 
 		TechnologyCourseContent courseContent = requiredValue(
 			draft.courseContent(), "Le contenu issu des sources est absent.");
@@ -947,7 +1019,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		TechnologySheet sheet = new TechnologySheet(
 			UUID.randomUUID(),
 			subject,
-			requiredText(draft.theme(), "Le thème généré est vide."),
+			theme.strip(),
 			variant.sheetType(),
 			variant.schemaVersion(),
 			requiredList(courseContent.keyConcepts(), "Les notions clés sont absentes."),
@@ -966,6 +1038,160 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		save(sheet, variantContent);
 		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
 		return sheet;
+	}
+
+	private Sheet generateKnowledgeOnly(String theme, Subject subject, SheetVariantDefinition variant) {
+		String promptResource = subject == Subject.MATHEMATICS && "MATH".equals(variant.sheetType())
+			? "classpath:prompts/sheet-generation-math-knowledge-only.st"
+			: "classpath:prompts/sheet-generation-knowledge-only.st";
+		String prompt = readPrompt(resourceLoader.getResource(promptResource));
+		KnowledgeOnlySheetDraft draft = chatClient.prompt()
+			.system(system -> system.text(prompt)
+				.param("subject", subjectLabel(subject))
+				.param("sheetType", variant.sheetType())
+				.param("theme", theme.strip()))
+			.call()
+			.entity(KnowledgeOnlySheetDraft.class);
+		if (draft == null) {
+			throw new IllegalStateException("Le modèle n'a retourné aucun contenu structuré pour la fiche.");
+		}
+		return saveKnowledgeOnly(theme.strip(), subject, variant, draft.generalKnowledge(), draft.limitations());
+	}
+
+	private static boolean themeWasChanged(String requestedTheme, String generatedTheme) {
+		return generatedTheme == null
+			|| !normalizeTheme(requestedTheme).equals(normalizeTheme(generatedTheme));
+	}
+
+	private static String normalizeTheme(String theme) {
+		return Normalizer.normalize(theme.strip(), Normalizer.Form.NFD)
+			.replaceAll("\\p{M}", "")
+			.toLowerCase(java.util.Locale.FRENCH)
+			.replaceAll("[^\\p{L}\\p{N}]+", " ")
+			.strip();
+	}
+
+	private static boolean matchesTheme(String theme, CoursePassage passage) {
+		List<String> themeTerms = new ArrayList<>();
+		for (String term : normalizeTheme(theme).split(" ")) {
+			String normalizedTerm = normalizeThemeTerm(term);
+			if (normalizedTerm.length() > 2 && !GENERIC_THEME_TERMS.contains(normalizedTerm)) {
+				themeTerms.add(normalizedTerm);
+			}
+		}
+		if (themeTerms.isEmpty()) {
+			return true;
+		}
+
+		String passageText = normalizeTheme(passage.text() + " " + passage.chapter());
+		Set<String> passageTerms = new HashSet<>();
+		for (String term : passageText.split(" ")) {
+			passageTerms.add(normalizeThemeTerm(term));
+		}
+		return themeTerms.stream().anyMatch(passageTerms::contains);
+	}
+
+	private static String normalizeThemeTerm(String term) {
+		return term.length() > 4 && term.endsWith("s") ? term.substring(0, term.length() - 1) : term;
+	}
+
+	private Sheet saveKnowledgeOnly(
+			String theme,
+			Subject subject,
+			SheetVariantDefinition variant,
+			List<SheetGeneralKnowledgeDraft> draftKnowledge,
+			List<String> draftLimitations) {
+		boolean standaloneMathSheet = subject == Subject.MATHEMATICS && "MATH".equals(variant.sheetType());
+		List<SheetGeneralKnowledge> generalKnowledge = standaloneMathSheet
+			? validateModelOnlyMathKnowledge(draftKnowledge)
+			: switch (subject) {
+				case MATHEMATICS, PHYSICS_CHEMISTRY, LIFE_AND_EARTH_SCIENCES, TECHNOLOGY ->
+					validateMathGeneralKnowledge(draftKnowledge);
+				default -> validateGeneralKnowledge(draftKnowledge);
+			};
+		if (generalKnowledge.isEmpty()) {
+			throw new IllegalStateException("Le modèle n'a généré aucune connaissance pour le thème demandé.");
+		}
+		if (generalKnowledge.size() < 5) {
+			throw new IllegalStateException("Le modèle doit fournir au moins cinq éléments utiles pour la fiche.");
+		}
+		List<String> limitations = new ArrayList<>(
+			requiredList(draftLimitations, "Les limites sont absentes."));
+		limitations.add("Aucun passage de cours pertinent n'a été utilisé. Vérifiez le contenu généré avant de l'utiliser.");
+
+		Instant generatedAt = Instant.now();
+		GenericSheetContent genericContent = new GenericSheetContent(List.of(), List.of());
+		Sheet sheet = new GenericSheet(
+			UUID.randomUUID(),
+			subject,
+			requiredText(theme, "Le thème généré est vide."),
+			variant.sheetType(),
+			variant.schemaVersion(),
+			List.of(),
+			List.of(),
+			List.of(),
+			generalKnowledge,
+			List.copyOf(limitations),
+			List.of(),
+			SheetStatus.TO_VERIFY,
+			generatedAt);
+		save(sheet, emptyVariantContent(variant.sheetType(), genericContent));
+		events.publishEvent(new SheetGenerated(sheet.id(), sheet.subject(), sheet.theme(), sheet.generatedAt()));
+		return sheet;
+	}
+
+	private static Object emptyVariantContent(String sheetType, GenericSheetContent genericContent) {
+		return switch (sheetType) {
+			case "GENERIC" -> genericContent;
+			case "HISTORY_GEOGRAPHY" -> new HistoryGeographySheetContent(
+				List.of(), List.of(), List.of(), List.of());
+			case "MATH" -> new MathSheetContent(
+				List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+			case "FRENCH_GRAMMAR" -> new FrenchGrammarSheetContent(null, List.of(), List.of(), List.of());
+			case "FRENCH_WORK" -> new FrenchWorkSheetContent(null, List.of(), List.of(), List.of(), List.of());
+			case "FRENCH_METHOD" -> new FrenchMethodSheetContent(List.of(), List.of());
+			case "PHYSICS_CHEMISTRY" -> new PhysicsChemistrySheetContent(List.of(), List.of(), List.of());
+			case "LIFE_EARTH_SCIENCES" -> new LifeEarthSheetContent(
+				List.of(), List.of(), List.of(), List.of(), List.of());
+			case "TECHNOLOGY" -> new TechnologySheetContent(
+				List.of(), null, List.of(), List.of(), List.of());
+			default -> throw new IllegalArgumentException("Type de fiche inconnu : " + sheetType);
+		};
+	}
+
+	private static boolean hasNoCourseContent(Object content) {
+		return switch (content) {
+			case SheetCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.definitions()) && isEmpty(value.landmarks());
+			case HistoryGeographyCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.chronology()) && isEmpty(value.characters())
+					&& isEmpty(value.definitions()) && isEmpty(value.spatialLandmarks());
+			case MathCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.definitions()) && isEmpty(value.properties())
+					&& isEmpty(value.theorems()) && isEmpty(value.formulas()) && isEmpty(value.methods())
+					&& isEmpty(value.commonErrors()) && isEmpty(value.examples());
+			case FrenchGrammarCourseContent value ->
+				value.rule() == null && isEmpty(value.examples()) && isEmpty(value.exceptions()) && isEmpty(value.pitfalls());
+			case FrenchWorkCourseContent value ->
+				value.summary() == null && isEmpty(value.characters()) && isEmpty(value.themes())
+					&& isEmpty(value.writingTechniques()) && isEmpty(value.quotes());
+			case FrenchMethodCourseContent value -> isEmpty(value.steps()) && isEmpty(value.tips());
+			case PhysicsChemistryCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.definitions()) && isEmpty(value.laws())
+					&& isEmpty(value.formulasAndEquations());
+			case LifeEarthCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.definitions()) && isEmpty(value.structures())
+					&& isEmpty(value.processes()) && isEmpty(value.observations()) && isEmpty(value.conclusions());
+			case TechnologyCourseContent value ->
+				isEmpty(value.keyConcepts()) && isEmpty(value.definitions()) && value.purpose() == null
+					&& isEmpty(value.functions()) && isEmpty(value.components()) && isEmpty(value.operatingPrinciple());
+			case null -> true;
+			default -> false;
+		};
+	}
+
+	private static boolean isEmpty(List<?> values) {
+		return values == null || values.isEmpty();
 	}
 
 	private static Map<String, SheetSource> validateTechnologyCourseContent(
@@ -1047,17 +1273,27 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 
 	private static List<SheetGeneralKnowledge> validateMathGeneralKnowledge(
 			List<SheetGeneralKnowledgeDraft> generalKnowledge) {
+		return validateMathGeneralKnowledge(generalKnowledge, false);
+	}
+
+	private static List<SheetGeneralKnowledge> validateModelOnlyMathKnowledge(
+			List<SheetGeneralKnowledgeDraft> generalKnowledge) {
+		List<SheetGeneralKnowledge> validated = validateMathGeneralKnowledge(generalKnowledge, true);
+		return validated;
+	}
+
+	private static List<SheetGeneralKnowledge> validateMathGeneralKnowledge(
+			List<SheetGeneralKnowledgeDraft> generalKnowledge, boolean requireNumericVerification) {
 		List<SheetGeneralKnowledge> validated = new ArrayList<>();
 		for (SheetGeneralKnowledgeDraft item : requiredList(
 				generalKnowledge, "Le complément de connaissances générales est absent.")) {
 			String text = requiredText(item.text(), "Un élément du complément de connaissances générales est vide.");
-			if (item.sourceIds() != null && !item.sourceIds().isEmpty()) {
-				throw new IllegalStateException(
-					"Le complément de connaissances générales ne peut pas citer de source.");
-			}
 			if (containsFormula(text) && !text.toLowerCase(java.util.Locale.FRENCH).contains("à vérifier")) {
-				throw new IllegalStateException(
-					"La fiche est refusée : toute formule du complément doit porter la mention « à vérifier ».");
+				text = text + " (à vérifier)";
+			}
+			if (requireNumericVerification && text.matches("(?s).*\\d.*")
+					&& !text.toLowerCase(java.util.Locale.FRENCH).contains("à vérifier")) {
+				text = text + " (à vérifier)";
 			}
 			validated.add(new SheetGeneralKnowledge(text, SheetKnowledgeOrigin.GENERAL_KNOWLEDGE));
 		}
@@ -1068,7 +1304,7 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		return text.contains("$")
 			|| text.contains("\\(")
 			|| text.contains("\\[")
-			|| text.matches("(?s).*\\b[A-Za-z][A-Za-z0-9]*\\s*[=<>≤≥]\\s*[-+]?\\w.*");
+			|| text.matches("(?s).*\\b[A-Za-z][A-Za-z0-9]*(?:\\^?\\d|[²³])?\\s*[=<>≤≥]\\s*[-+]?\\w.*");
 	}
 
 	private static boolean isCourseSource(String sourceId, Map<String, SheetSource> sourceCatalog) {
@@ -1097,10 +1333,6 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 		for (SheetGeneralKnowledgeDraft item : requiredList(
 				generalKnowledge, "Le complément de connaissances générales est absent.")) {
 			requiredText(item.text(), "Un élément du complément de connaissances générales est vide.");
-			if (item.sourceIds() != null && !item.sourceIds().isEmpty()) {
-				throw new IllegalStateException(
-					"Le complément de connaissances générales ne peut pas citer de source.");
-			}
 			validated.add(new SheetGeneralKnowledge(item.text().strip(), SheetKnowledgeOrigin.GENERAL_KNOWLEDGE));
 		}
 		return List.copyOf(validated);

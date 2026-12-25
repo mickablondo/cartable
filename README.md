@@ -94,9 +94,10 @@ docker compose exec ollama ollama pull bge-m3
 - Chaque résultat conserve sa référence : fichier et chapitre pour un cours ; titre, URL, fichier, chapitre et date de publication pour le référentiel.
 - Les recherches depuis `sheet` doivent passer par ces API publiques, sans accès direct au VectorStore ni aux tables des autres modules.
 #### v1.6
-- Le module `sheet` génère une fiche hybride : le contenu issu des cours et du référentiel garde ses identifiants de source, tandis que le complément de connaissances générales est séparé, étiqueté `GENERAL_KNOWLEDGE` et à vérifier.
-- Un élément sourcé sans identifiant de source valide ou un élément du complément qui cite une source est refusé. Sans passage de cours trouvé pour le thème, la génération s'arrête avec un message explicite.
-- Les règles communes du prompt sont dans `src/main/resources/prompts/sheet-generation-common.st` et sont assemblées avec le prompt de la variante (`sheet-generation-generic.st`). En mathématiques et sciences, elles interdisent les exemples numériques inventés et demandent que les formules du complément soient marquées « à vérifier ». Les fiches sont enregistrées par Flyway au statut `TO_VERIFY`, puis l'événement `SheetGenerated` est publié.
+- Le module `sheet` sépare le contenu issu des cours et du référentiel (avec identifiants de source) des connaissances générales du modèle, étiquetées `GENERAL_KNOWLEDGE` et à vérifier. Si aucun passage de cours pertinent n'est trouvé, la fiche peut être entièrement générée par le modèle, conserve le type choisi et reste `TO_VERIFY`.
+- La recherche vectorielle peut aussi retourner un passage proche mais hors sujet. Avant de le transmettre au modèle, `sheet` vérifie qu'il contient au moins un terme significatif du thème demandé ; si aucun passage ne correspond, il génère la fiche sans utiliser le cours.
+- Un élément présenté comme issu du cours ou du référentiel sans identifiant de source valide est refusé. Les identifiants éventuellement ajoutés aux connaissances générales du modèle sont ignorés.
+- Les règles communes du prompt sont dans `src/main/resources/prompts/sheet-generation-common.st` et sont assemblées avec le prompt de la variante (`sheet-generation-generic.st`). Les fiches autonomes demandent au moins cinq explications utiles et adaptées au thème. Pour les mathématiques, un prompt commun à tous les thèmes demande aussi une méthode et un exemple contrôlé explicitement marqué « à vérifier » ; les exemples numériques inventés restent interdits pour les fiches fondées sur le cours. Chaque fiche affiche une carte SVG générée à la volée à partir de ses notions et connaissances, sans schéma codé en dur par thème. Les fiches sont enregistrées par Flyway au statut `TO_VERIFY`, puis l'événement `SheetGenerated` est publié.
 - Les tests de génération utilisent un faux `ChatClient` avec des réponses fixes ; aucun modèle réel n'est appelé automatiquement.
 
 #### v1.7
@@ -156,9 +157,9 @@ docker compose exec ollama ollama pull bge-m3
 
 #### v3.3 — Fiches de mathématiques
 - La variante `MATH` propose les définitions, propriétés, théorèmes, formules, méthodes par étapes, erreurs fréquentes et exemples, en plus du contenu commun. Les énoncés et exemples du cours restent rattachés à leurs passages.
-- Le prompt dédié interdit les exemples numériques inventés et demande les formules en LaTeX. Le code refuse les formules sans source et les exemples qui ne sont pas recopiés exactement d'un passage de cours.
+- Le prompt dédié interdit les exemples numériques inventés et demande les formules en LaTeX. Les formules présentées comme issues du cours doivent être sourcées ; une formule issue des connaissances générales doit être marquée « à vérifier ». Les exemples du cours doivent être recopiés exactement d'un passage de cours.
 - Le marqueur `[formule à vérifier]` d'une transcription d'image est conservé dans le statut de vérification des formules citées et propagé aux points à compléter. Le navigateur affiche actuellement le LaTeX brut ; l'ajout d'une bibliothèque de rendu nécessite une décision explicite.
-- Le contenu spécialisé est stocké dans `variant_data` sans modifier les migrations existantes. Les tests utilisent un faux `ChatClient` et couvrent les formules sans source et les exemples non présents dans le cours.
+- Le contenu spécialisé est stocké dans `variant_data` sans modifier les migrations existantes. Les tests utilisent un faux `ChatClient` et vérifient notamment qu'une formule présentée comme issue du cours ne peut pas être dépourvue de source, ainsi que l'omission des exemples non présents dans le cours.
 
 #### v3.4 — Fiches de français
 - L'utilisateur choisit entre `FRENCH_GRAMMAR` (règles, exemples du cours, exceptions et pièges), `FRENCH_WORK` (résumé, personnages, thèmes, procédés d'écriture et citations) et `FRENCH_METHOD` (étapes et conseils).
@@ -168,7 +169,7 @@ docker compose exec ollama ollama pull bge-m3
 
 #### v3.5 — Fiches de sciences physiques, SVT et technologie
 - Les variantes `PHYSICS_CHEMISTRY`, `LIFE_EARTH_SCIENCES` et `TECHNOLOGY` ajoutent respectivement les formules et grandeurs, les structures/processus/observations/conclusions, et le besoin/fonctions/composants/principe de fonctionnement.
-- Les formules et unités de sciences physiques doivent être recopiées depuis un passage de cours cité ; un marqueur `[formule à vérifier]` est conservé. Aucun champ d'exemple n'est généré pour ces variantes.
+- Les formules et unités présentées comme issues du cours doivent être recopiées depuis un passage de cours cité ; les formules venant des connaissances générales portent « à vérifier ». Un marqueur `[formule à vérifier]` du cours est conservé. Aucun champ d'exemple n'est généré pour ces variantes.
 - Les schémas ne sont pas interprétés. Une référence détectée dans le texte extrait est ajoutée aux limitations et le prompt demande aussi de signaler toute dépendance à un schéma.
 - Le contenu reste dans `variant_data` sans nouvelle migration. La fiche web et l'export Markdown affichent les sections et citations ; les tests utilisent des réponses fixes du faux `ChatClient`, sans appel à un modèle réel.
 

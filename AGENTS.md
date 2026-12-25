@@ -13,8 +13,8 @@ Lis-le en entier avant toute tâche. Mets-le à jour quand une décision change.
 ## 1. Objectif du projet
 
 Cartable est une application personnelle (usage familial, sur PC) qui génère des **fiches de révision pour le brevet (3ème)** à partir :
-1. des **cours de l'élève** (PDF, Word, photos et scans),
-2. de **connaissances générales** du modèle, en complément et clairement étiquetées ;
+1. des **cours de l'élève** (PDF, Word, photos et scans), quand des passages pertinents sont disponibles ;
+2. de **connaissances générales** du modèle, en complément si le cours apporte du contenu, ou comme seule base si aucun passage pertinent n'est trouvé ; elles sont clairement étiquetées et à vérifier ;
 3. optionnellement, d'un **référentiel officiel** (programmes du cycle 4, attendus du brevet), non indispensable au départ.
 
 Le projet sert aussi d'exercice pour pratiquer Java 25, Spring Modulith et Spring AI. La qualité pédagogique et la lisibilité du code priment sur la rapidité de développement.
@@ -23,11 +23,11 @@ Public : un collégien de 3ème. Langue de l'interface et des fiches : **frança
 
 ## 2. Principes non négociables
 
-1. **Toute affirmation issue du cours ou du référentiel cite sa source** : extrait du cours de l'élève (matière, chapitre, fichier) ou document du référentiel (titre, date, URL). Un élément présenté comme tiré du cours sans source valide est refusé.
-2. **Le cours de l'élève est la base de la fiche ; les connaissances générales du modèle peuvent la compléter, mais jamais en se mélangeant au cours.** La fiche comporte deux parties distinctes : (a) le contenu **issu du cours** (et du référentiel s'il existe), avec sources ; (b) un **complément de connaissances générales**, sans source, clairement étiqueté et destiné à être vérifié. Le modèle ne doit jamais présenter une connaissance générale comme venant du cours, ni modifier ce que dit le cours. Si le cours et le modèle divergent, le cours prime et la divergence est signalée. Le modèle local étant petit, ses connaissances générales sont moins fiables que celles d'un grand modèle : le complément reste toujours à vérifier.
+1. **Toute affirmation présentée comme issue du cours ou du référentiel cite sa source** : extrait du cours de l'élève (matière, chapitre, fichier) ou document du référentiel (titre, date, URL). Un élément présenté comme tiré du cours sans source valide est refusé.
+2. **Le cours est prioritaire quand il contient des passages pertinents ; sinon le modèle peut générer une fiche autonome.** Quand le cours est utilisé, son contenu (et celui du référentiel éventuel), avec sources, reste séparé des connaissances générales du modèle. Quand aucun passage pertinent n'est trouvé, la fiche peut reposer entièrement sur les connaissances générales du modèle, sans source, sous une rubrique qui le dit explicitement et avec un avertissement « à vérifier ». Le modèle ne doit jamais présenter une connaissance générale comme venant du cours ni modifier ce que dit le cours. Si le cours et le modèle divergent, le cours prime et la divergence est signalée. Les connaissances générales du modèle restent toujours à vérifier.
 3. **Statut de validation.** Toute fiche créée est `TO_VERIFY`. Elle ne devient `VERIFIED` que par action explicite de l'élève ou d'un parent.
 4. **Les quiz ne portent que sur des fiches `VERIFIED`.**
-5. **Pas de calculs inventés.** En mathématiques et sciences, ne jamais générer d'exemples numériques non vérifiés. Reprendre fidèlement le cours ; signaler « formules à vérifier » quand l'extraction est incertaine.
+5. **Pas de calculs inventés à partir du cours.** En mathématiques et sciences, reprendre fidèlement les exemples du cours et signaler « formules à vérifier » quand l'extraction est incertaine. Pour une fiche `MATH` générée uniquement à partir des connaissances générales faute de cours pertinent, un exemple chiffré peut être créé à la demande ; le calcul doit être contrôlé et l'exemple comme les formules doivent être clairement marqués « à vérifier ».
 6. **Données personnelles.** Ne jamais envoyer de nom, d'école, de bulletin ou autre donnée personnelle à un service cloud. Voir section 9.
 7. **La matière est toujours indiquée par l'utilisateur.** À l'import d'un cours (fichier ou scan), l'utilisateur choisit la matière : c'est un champ **obligatoire**. L'IA ne la devine, ne la déduit pas du contenu, ne la modifie pas et ne la « corrige » jamais, même si le contenu semble relever d'une autre matière (au plus, elle peut signaler une incohérence apparente à l'utilisateur, qui décide).
 8. **Droit d'auteur.** Ne pas reproduire de manuels, d'œuvres ou de contenus protégés. Pas de longs extraits : reformuler et renvoyer à la source.
