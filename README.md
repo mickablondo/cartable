@@ -143,7 +143,7 @@ docker compose exec ollama ollama pull bge-m3
 
 ### v3
 #### v3.1 — Structure des fiches spécialisées
-- `Sheet` est une interface scellée ; `GenericSheet` reste le type par défaut. Le type est sélectionné explicitement avec la matière, sans déduction depuis le contenu.
+- `Sheet` est une interface scellée ; `GenericSheet` reste le type par défaut. Le formulaire ne propose que les types associés à la matière choisie, sans déduction depuis le contenu.
 - Le registre associe les couples matière/type disponibles. Chaque variante dispose d'un prompt distinct et partage les consignes communes sans les recopier.
 - Les colonnes communes restent relationnelles ; le contenu propre à la variante est stocké dans `variant_data` en JSONB avec `schema_version`. La migration V12 copie le contenu générique historique dans ce JSON et conserve les colonnes `definitions` et `landmarks`.
 - Un type, une version ou un contenu JSON non pris en charge est présenté en mode dégradé avec un message, sans empêcher la lecture des données communes.

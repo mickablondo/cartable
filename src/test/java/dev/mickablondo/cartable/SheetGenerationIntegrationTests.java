@@ -779,7 +779,7 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
-	void exportsSheetWithoutInlineCitationsAndWithVerificationWarning() {
+	void exportsSheetWithInlineCitationsAndVerificationWarning() {
 		fixChatClientResponse(validDraft());
 		Sheet sheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
 
@@ -788,12 +788,12 @@ class SheetGenerationIntegrationTests {
 		assertTrue(unverifiedMarkdown.contains("n'a pas encore été vérifiée"));
 		assertTrue(unverifiedMarkdown.contains("**Statut :** À vérifier"));
 		assertTrue(unverifiedMarkdown.contains("Ils répondent à un besoin."));
-		assertFalse(unverifiedMarkdown.contains("Ils répondent à un besoin. [C1]"));
+		assertTrue(unverifiedMarkdown.contains("Ils répondent à un besoin. [C1]"));
 		assertTrue(unverifiedMarkdown.contains("Objet technique"));
 		assertTrue(unverifiedMarkdown.contains("Programme de technologie"));
 		assertTrue(unverifiedMarkdown.contains("### Repères"));
 		assertTrue(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet."));
-		assertFalse(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet. [R1]"));
+		assertTrue(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet. [R1]"));
 		assertTrue(unverifiedMarkdown.contains("## Points à compléter"));
 		assertTrue(unverifiedMarkdown.contains("Le cours ne précise pas davantage ce thème."));
 		assertTrue(unverifiedMarkdown.contains("technologie.docx"));

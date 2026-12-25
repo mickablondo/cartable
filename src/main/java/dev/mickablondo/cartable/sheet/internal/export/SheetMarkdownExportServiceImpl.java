@@ -1,52 +1,28 @@
 package dev.mickablondo.cartable.sheet.internal.export;
 
+import dev.mickablondo.cartable.course.model.Subject;
+import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
+import dev.mickablondo.cartable.sheet.api.SheetQueryService;
+import dev.mickablondo.cartable.sheet.model.*;
+import dev.mickablondo.cartable.sheet.model.french.FrenchMethodStep;
+import dev.mickablondo.cartable.sheet.model.french.FrenchWorkCharacter;
+import dev.mickablondo.cartable.sheet.model.french.FrenchWorkQuote;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyCharacter;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyEvent;
+import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyLandmark;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthProcess;
+import dev.mickablondo.cartable.sheet.model.life.LifeEarthStructure;
+import dev.mickablondo.cartable.sheet.model.math.*;
+import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
+import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
+import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
+import org.springframework.stereotype.Service;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import dev.mickablondo.cartable.course.model.Subject;
-import dev.mickablondo.cartable.sheet.model.Sheet;
-import dev.mickablondo.cartable.sheet.model.GenericSheet;
-import dev.mickablondo.cartable.sheet.model.FrenchGrammarSheet;
-import dev.mickablondo.cartable.sheet.model.FrenchMethodSheet;
-import dev.mickablondo.cartable.sheet.model.french.FrenchMethodStep;
-import dev.mickablondo.cartable.sheet.model.french.FrenchWorkCharacter;
-import dev.mickablondo.cartable.sheet.model.french.FrenchWorkQuote;
-import dev.mickablondo.cartable.sheet.model.FrenchWorkSheet;
-import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyCharacter;
-import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyEvent;
-import dev.mickablondo.cartable.sheet.model.history.HistoryGeographyLandmark;
-import dev.mickablondo.cartable.sheet.model.HistoryGeographySheet;
-import dev.mickablondo.cartable.sheet.model.life.LifeEarthProcess;
-import dev.mickablondo.cartable.sheet.model.LifeEarthSciencesSheet;
-import dev.mickablondo.cartable.sheet.model.life.LifeEarthStructure;
-import dev.mickablondo.cartable.sheet.model.math.MathCommonError;
-import dev.mickablondo.cartable.sheet.model.math.MathExample;
-import dev.mickablondo.cartable.sheet.model.math.MathFormula;
-import dev.mickablondo.cartable.sheet.model.math.MathMethod;
-import dev.mickablondo.cartable.sheet.model.math.MathProperty;
-import dev.mickablondo.cartable.sheet.model.MathSheet;
-import dev.mickablondo.cartable.sheet.model.math.MathTheorem;
-import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
-import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
-import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
-import dev.mickablondo.cartable.sheet.model.SheetDefinition;
-import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
-import dev.mickablondo.cartable.sheet.api.SheetMarkdownExportService;
-import dev.mickablondo.cartable.sheet.api.SheetQueryService;
-import dev.mickablondo.cartable.sheet.model.SheetSource;
-import dev.mickablondo.cartable.sheet.model.SheetStatement;
-import dev.mickablondo.cartable.sheet.model.SheetStatus;
-import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
-import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
-import dev.mickablondo.cartable.sheet.model.TechnologySheet;
-import org.springframework.stereotype.Service;
-import dev.mickablondo.cartable.sheet.model.SheetDefinition;
-import dev.mickablondo.cartable.sheet.model.SheetGeneralKnowledge;
-import dev.mickablondo.cartable.sheet.model.SheetSource;
-import dev.mickablondo.cartable.sheet.model.SheetStatement;
-import dev.mickablondo.cartable.sheet.model.SheetStatus;
 
 @Service
 class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
@@ -157,11 +133,15 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 				if (formula.requiresVerification()) {
 					markdown.append(" [formule à vérifier]");
 				}
-				markdown.append(" — ").append(requiredText(formula.explanation())).append('\n');
+				markdown.append(" — ").append(requiredText(formula.explanation()));
+				appendCitations(markdown, formula.sourceIds(), sources);
+				markdown.append('\n');
 				for (PhysicsChemistryQuantity quantity : formula.quantities()) {
 					markdown.append("  - **").append(requiredText(quantity.symbol())).append("** (")
 						.append(requiredText(quantity.name())).append("), unité : ")
-						.append(requiredText(quantity.unit())).append('\n');
+						.append(requiredText(quantity.unit()));
+					appendCitations(markdown, quantity.sourceIds(), sources);
+					markdown.append('\n');
 				}
 			}
 			markdown.append('\n');
@@ -181,17 +161,23 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Structures\n\n");
 			for (LifeEarthStructure structure : sheet.structures()) {
 				markdown.append("- **").append(requiredText(structure.name())).append("** — ")
-					.append(requiredText(structure.role())).append('\n');
+					.append(requiredText(structure.role()));
+				appendCitations(markdown, structure.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
 		if (!sheet.processes().isEmpty()) {
 			markdown.append("### Processus\n\n");
 			for (LifeEarthProcess process : sheet.processes()) {
-				markdown.append("**").append(requiredText(process.name())).append("**\n\n");
+				markdown.append("**").append(requiredText(process.name())).append("**");
+				appendCitations(markdown, process.sourceIds(), sources);
+				markdown.append("\n\n");
 				for (int index = 0; index < process.steps().size(); index++) {
 					SheetStatement step = process.steps().get(index);
-					markdown.append(index + 1).append(". ").append(requiredText(step.text())).append('\n');
+					markdown.append(index + 1).append(". ").append(requiredText(step.text()));
+					appendCitations(markdown, step.sourceIds(), sources);
+					markdown.append('\n');
 				}
 				markdown.append('\n');
 			}
@@ -217,7 +203,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Fonctions\n\n");
 			for (TechnologyFunction function : sheet.functions()) {
 				markdown.append("- **").append(requiredText(function.name())).append("** — ")
-					.append(requiredText(function.description())).append('\n');
+					.append(requiredText(function.description()));
+				appendCitations(markdown, function.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -225,7 +213,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Composants\n\n");
 			for (TechnologyComponent component : sheet.components()) {
 				markdown.append("- **").append(requiredText(component.name())).append("** — ")
-					.append(requiredText(component.role())).append('\n');
+					.append(requiredText(component.role()));
+				appendCitations(markdown, component.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -244,7 +234,11 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		if (!sheet.examples().isEmpty()) {
 			markdown.append("### Exemples du cours\n\n");
-			sheet.examples().forEach(example -> markdown.append("- ").append(requiredText(example.text())).append('\n'));
+			sheet.examples().forEach(example -> {
+				markdown.append("- ").append(requiredText(example.text()));
+				appendCitations(markdown, example.sourceIds(), sources);
+				markdown.append('\n');
+			});
 			markdown.append('\n');
 		}
 		appendStatements(markdown, "### Exceptions", sheet.exceptions(), sources);
@@ -265,7 +259,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Personnages\n\n");
 			for (FrenchWorkCharacter character : sheet.characters()) {
 				markdown.append("- **").append(requiredText(character.name())).append("** — ")
-					.append(requiredText(character.description())).append('\n');
+					.append(requiredText(character.description()));
+				appendCitations(markdown, character.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -274,8 +270,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		if (!sheet.quotes().isEmpty()) {
 			markdown.append("### Citations courtes\n\n");
 			for (FrenchWorkQuote quote : sheet.quotes()) {
-				markdown.append("- « ").append(requiredText(quote.text())).append(" » ")
-					.append('\n');
+				markdown.append("- « ").append(requiredText(quote.text())).append(" »");
+				appendCitations(markdown, quote.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -291,7 +288,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			markdown.append("### Étapes\n\n");
 			for (int index = 0; index < sheet.steps().size(); index++) {
 				FrenchMethodStep step = sheet.steps().get(index);
-				markdown.append(index + 1).append(". ").append(requiredText(step.instruction())).append('\n');
+				markdown.append(index + 1).append(". ").append(requiredText(step.instruction()));
+				appendCitations(markdown, step.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -337,7 +336,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Propriétés\n\n");
 		for (MathProperty property : properties) {
 			markdown.append("- **").append(requiredText(property.name())).append("** — ")
-				.append(requiredText(property.statement())).append('\n');
+				.append(requiredText(property.statement()));
+			appendCitations(markdown, property.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -350,7 +351,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Théorèmes\n\n");
 		for (MathTheorem theorem : theorems) {
 			markdown.append("- **").append(requiredText(theorem.name())).append("** — ")
-				.append(requiredText(theorem.statement())).append('\n');
+				.append(requiredText(theorem.statement()));
+			appendCitations(markdown, theorem.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -369,7 +372,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 			if (formula.requiresVerification()) {
 				markdown.append(" [formule à vérifier]");
 			}
-			markdown.append(" — ").append(requiredText(formula.explanation())).append('\n');
+			markdown.append(" — ").append(requiredText(formula.explanation()));
+			appendCitations(markdown, formula.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -381,9 +386,13 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Méthodes\n\n");
 		for (MathMethod method : methods) {
-			markdown.append("**").append(requiredText(method.name())).append("**\n\n");
+			markdown.append("**").append(requiredText(method.name())).append("**");
+			appendCitations(markdown, method.sourceIds(), sources);
+			markdown.append("\n\n");
 			for (int index = 0; index < method.steps().size(); index++) {
-				markdown.append(index + 1).append(". ").append(requiredText(method.steps().get(index))).append('\n');
+				markdown.append(index + 1).append(". ").append(requiredText(method.steps().get(index)));
+				appendCitations(markdown, method.sourceIds(), sources);
+				markdown.append('\n');
 			}
 			markdown.append('\n');
 		}
@@ -397,7 +406,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Erreurs fréquentes\n\n");
 		for (MathCommonError error : errors) {
 			markdown.append("- **Erreur :** ").append(requiredText(error.error()))
-				.append(" **Correction :** ").append(requiredText(error.correction())).append('\n');
+				.append(" **Correction :** ").append(requiredText(error.correction()));
+			appendCitations(markdown, error.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -409,7 +420,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Exemples du cours\n\n");
 		for (MathExample example : examples) {
-			markdown.append("- ").append(requiredText(example.text())).append('\n');
+			markdown.append("- ").append(requiredText(example.text()));
+			appendCitations(markdown, example.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -422,7 +435,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Chronologie\n\n");
 		for (HistoryGeographyEvent event : events) {
 			markdown.append("- **").append(requiredText(event.date())).append("** — ")
-				.append(requiredText(event.event())).append('\n');
+				.append(requiredText(event.event()));
+			appendCitations(markdown, event.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -435,7 +450,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append("### Personnages\n\n");
 		for (HistoryGeographyCharacter character : characters) {
 			markdown.append("- **").append(requiredText(character.name())).append("** — ")
-				.append(requiredText(character.role())).append('\n');
+				.append(requiredText(character.role()));
+			appendCitations(markdown, character.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -447,7 +464,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append("### Repères spatiaux\n\n");
 		for (HistoryGeographyLandmark landmark : landmarks) {
-			markdown.append("- ").append(requiredText(landmark.place())).append('\n');
+			markdown.append("- ").append(requiredText(landmark.place()));
+			appendCitations(markdown, landmark.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -477,7 +496,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		}
 		markdown.append(heading).append("\n\n");
 		for (SheetStatement statement : statements) {
-			markdown.append("- ").append(requiredText(statement.text())).append('\n');
+			markdown.append("- ").append(requiredText(statement.text()));
+			appendCitations(markdown, statement.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -493,7 +514,9 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append(heading).append("\n\n");
 		for (int index = 0; index < statements.size(); index++) {
 			SheetStatement statement = statements.get(index);
-			markdown.append(index + 1).append(". ").append(requiredText(statement.text())).append('\n');
+			markdown.append(index + 1).append(". ").append(requiredText(statement.text()));
+			appendCitations(markdown, statement.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
 	}
@@ -516,9 +539,22 @@ class SheetMarkdownExportServiceImpl implements SheetMarkdownExportService {
 		markdown.append(heading).append("\n\n");
 		for (SheetDefinition definition : definitions) {
 			markdown.append("- **").append(requiredText(definition.term())).append("** — ")
-				.append(requiredText(definition.definition())).append('\n');
+				.append(requiredText(definition.definition()));
+			appendCitations(markdown, definition.sourceIds(), sources);
+			markdown.append('\n');
 		}
 		markdown.append('\n');
+	}
+
+	private static void appendCitations(
+			StringBuilder markdown, List<String> sourceIds, Map<String, SheetSource> sources) {
+		for (String sourceId : sourceIds) {
+			String citation = requiredText(sourceId);
+			if (!sources.containsKey(citation)) {
+				throw new IllegalStateException("La source citée " + citation + " est absente de la fiche.");
+			}
+			markdown.append(" [").append(citation).append(']');
+		}
 	}
 
 	private static void appendLimitations(StringBuilder markdown, List<String> limitations) {

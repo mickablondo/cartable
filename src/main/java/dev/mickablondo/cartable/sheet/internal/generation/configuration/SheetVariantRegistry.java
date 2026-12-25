@@ -1,5 +1,6 @@
 package dev.mickablondo.cartable.sheet.internal.generation.configuration;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,7 +8,6 @@ import java.util.Map;
 import dev.mickablondo.cartable.course.model.Subject;
 import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import org.springframework.stereotype.Component;
-import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 
 /**
  * Correspondance explicite entre matière et types proposés à l'utilisateur.
@@ -83,10 +83,17 @@ public class SheetVariantRegistry {
 		return variant;
 	}
 
-	public List<SheetTypeOption> availableTypes() {
-		return variants.values().stream()
-			.distinct()
+	public List<SheetTypeOption> availableTypes(Subject subject) {
+		if (subject == null) {
+			throw new IllegalArgumentException("La matière est obligatoire.");
+		}
+		return variants.entrySet().stream()
+			.filter(entry -> entry.getKey().subject() == subject)
+			.map(Map.Entry::getValue)
 			.map(variant -> new SheetTypeOption(variant.sheetType(), variant.label()))
+			.sorted(Comparator
+				.comparing((SheetTypeOption option) -> !GENERIC_TYPE.equals(option.value()))
+				.thenComparing(SheetTypeOption::label))
 			.toList();
 	}
 

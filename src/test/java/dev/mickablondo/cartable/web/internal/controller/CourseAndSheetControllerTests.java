@@ -294,9 +294,6 @@ class CourseAndSheetControllerTests {
 
 	@Test
 	void displaysSheetRequestFormWithFrenchSubjectChoices() throws Exception {
-		when(sheetGenerationService.availableTypes())
-			.thenReturn(List.of(new SheetTypeOption("GENERIC", "Fiche générique")));
-
 		mockMvc.perform(get("/sheets/new"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("sheet-form"))
@@ -306,8 +303,23 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Matière")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Mathématiques")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Type de fiche")))
-			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fiche générique")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Choisissez d’abord une matière")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("disabled")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Thème")));
+	}
+
+	@Test
+	void listsSheetTypesForTheSelectedSubject() throws Exception {
+		when(sheetGenerationService.availableTypes(Subject.MATHEMATICS))
+			.thenReturn(List.of(
+				new SheetTypeOption("GENERIC", "Fiche générique"),
+				new SheetTypeOption("MATH", "Fiche de mathématiques")));
+
+		mockMvc.perform(get("/sheets/types").param("subject", "MATHEMATICS"))
+			.andExpect(status().isOk())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+			.andExpect(content().string(containsString("\"value\":\"GENERIC\"")))
+			.andExpect(content().string(containsString("\"value\":\"MATH\"")));
 	}
 
 	@Test

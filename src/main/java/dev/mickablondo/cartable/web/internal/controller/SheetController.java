@@ -23,6 +23,7 @@ import dev.mickablondo.cartable.sheet.model.MathSheet;
 import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.api.SheetLifecycleService;
@@ -46,6 +47,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
@@ -106,8 +108,13 @@ class SheetController {
 	@GetMapping("/sheets/new")
 	String newSheet(Model model) {
 		model.addAttribute("subjects", SubjectOptions.all());
-		model.addAttribute("sheetTypes", sheetGenerationService.availableTypes());
 		return "sheet-form";
+	}
+
+	@GetMapping("/sheets/types")
+	@ResponseBody
+	List<SheetTypeOption> availableTypes(@RequestParam Subject subject) {
+		return sheetGenerationService.availableTypes(subject);
 	}
 
 	@PostMapping("/sheets")

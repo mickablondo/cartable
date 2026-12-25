@@ -150,8 +150,8 @@ class SheetGenerationServiceImpl implements SheetGenerationService {
 	}
 
 	@Override
-	public List<SheetTypeOption> availableTypes() {
-		return variantRegistry.availableTypes();
+	public List<SheetTypeOption> availableTypes(Subject subject) {
+		return variantRegistry.availableTypes(subject);
 	}
 
 	@Override

@@ -16,8 +16,11 @@
         <div th:replace="~{fragments/components :: selectField(
             'Matière', 'sheet-subject', 'subject', ${subjects}, null, 'Choisir une matière', true)}"></div>
 
-        <div th:replace="~{fragments/components :: selectField(
-            'Type de fiche', 'sheet-type', 'sheetType', ${sheetTypes}, null, 'Type par défaut', false)}"></div>
+        <label for="sheet-type">Type de fiche</label>
+        <select id="sheet-type" name="sheetType" disabled>
+            <option value="">Choisissez d’abord une matière</option>
+        </select>
+        <p id="sheet-type-error" role="alert" aria-live="assertive"></p>
 
         <label for="sheet-theme">Thème</label>
         <input id="sheet-theme" type="text" name="theme" required maxlength="200">
@@ -26,5 +29,46 @@
     </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+    const subjectSelect = document.getElementById("sheet-subject");
+    const sheetTypeSelect = document.getElementById("sheet-type");
+    const sheetTypeError = document.getElementById("sheet-type-error");
+    let typeRequest = 0;
+
+    subjectSelect.addEventListener("change", async () => {
+        const request = ++typeRequest;
+        const subject = subjectSelect.value;
+        sheetTypeSelect.disabled = true;
+        sheetTypeSelect.replaceChildren(new Option(
+            subject ? "Chargement des types de fiche…" : "Choisissez d’abord une matière", ""));
+        sheetTypeError.textContent = "";
+        if (!subject) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/sheets/types?subject=${encodeURIComponent(subject)}`);
+            if (!response.ok) {
+                throw new Error("Impossible de charger les types de fiche.");
+            }
+            const options = await response.json();
+            if (request !== typeRequest) {
+                return;
+            }
+            if (!Array.isArray(options) || !options.some(option => option.value === "GENERIC")) {
+                throw new Error("La liste des types de fiche reçue est invalide.");
+            }
+            sheetTypeSelect.replaceChildren(...options.map(option => new Option(option.label, option.value)));
+            sheetTypeSelect.value = "GENERIC";
+            sheetTypeSelect.disabled = false;
+        } catch (error) {
+            if (request !== typeRequest) {
+                return;
+            }
+            sheetTypeSelect.replaceChildren(new Option("Types de fiche indisponibles", ""));
+            sheetTypeError.textContent = error.message || "Impossible de charger les types de fiche.";
+        }
+    });
+</script>
 </body>
 </html>
