@@ -3,7 +3,6 @@ package dev.mickablondo.cartable.sheet.api;
 import java.util.List;
 
 import dev.mickablondo.cartable.course.model.Subject;
-import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import dev.mickablondo.cartable.sheet.model.Sheet;
 import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 
@@ -30,9 +29,10 @@ public interface SheetGenerationService {
 	Sheet generate(String theme, Subject subject, String sheetType);
 
 	/**
-	 * Types de fiche actuellement proposés dans le formulaire.
+	 * Types de fiche proposés pour la matière choisie.
+	 * @param subject matière choisie par l'utilisateur
 	 * @return types disponibles
 	 */
-	List<SheetTypeOption> availableTypes();
+	List<SheetTypeOption> availableTypes(Subject subject);
 
 }

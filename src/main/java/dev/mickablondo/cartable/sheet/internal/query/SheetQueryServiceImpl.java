@@ -370,8 +370,8 @@ class SheetQueryServiceImpl implements SheetQueryService {
 					limitations, sources, status, generatedAt, "Le format JSON de cette fiche n'est pas reconnu.");
 			}
 			FrenchGrammarSheetContent content = jsonMapper.readValue(variantData, FrenchGrammarSheetContent.class);
-			if (content == null || content.rule() == null || content.examples() == null
-					|| content.exceptions() == null || content.pitfalls() == null) {
+			if (content == null || (content.rule() == null && !sources.isEmpty())
+					|| content.examples() == null || content.exceptions() == null || content.pitfalls() == null) {
 				return unavailable(id, subject, theme, sheetType, schemaVersion, keyConcepts, generalKnowledge,
 					limitations, sources, status, generatedAt, "Le contenu détaillé de cette fiche est incomplet.");
 			}
@@ -405,7 +405,8 @@ class SheetQueryServiceImpl implements SheetQueryService {
 					limitations, sources, status, generatedAt, "Le format JSON de cette fiche n'est pas reconnu.");
 			}
 			FrenchWorkSheetContent content = jsonMapper.readValue(variantData, FrenchWorkSheetContent.class);
-			if (content == null || content.summary() == null || content.characters() == null || content.themes() == null
+			if (content == null || (content.summary() == null && !sources.isEmpty())
+					|| content.characters() == null || content.themes() == null
 					|| content.writingTechniques() == null || content.quotes() == null) {
 				return unavailable(id, subject, theme, sheetType, schemaVersion, keyConcepts, generalKnowledge,
 					limitations, sources, status, generatedAt, "Le contenu détaillé de cette fiche est incomplet.");
@@ -547,8 +548,9 @@ class SheetQueryServiceImpl implements SheetQueryService {
 					limitations, sources, status, generatedAt, "Le format JSON de cette fiche n'est pas reconnu.");
 			}
 			TechnologySheetContent content = jsonMapper.readValue(variantData, TechnologySheetContent.class);
-			if (content == null || content.definitions() == null || content.purpose() == null
-					|| content.functions() == null || content.components() == null || content.operatingPrinciple() == null) {
+			if (content == null || (content.purpose() == null && !sources.isEmpty())
+					|| content.definitions() == null || content.functions() == null
+					|| content.components() == null || content.operatingPrinciple() == null) {
 				return unavailable(id, subject, theme, sheetType, schemaVersion, keyConcepts, generalKnowledge,
 					limitations, sources, status, generatedAt, "Le contenu détaillé de cette fiche est incomplet.");
 			}

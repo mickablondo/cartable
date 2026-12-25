@@ -26,6 +26,15 @@
             'warning')}"></p>
     </div>
 
+    <section class="sheet-section sheet-diagram-section">
+        <h2>Carte des notions</h2>
+        <figure>
+            <img class="sheet-diagram" th:src="@{/sheets/{sheetId}/diagram.svg(sheetId=${sheet.id})}"
+                 alt="Carte visuelle reliant le thème aux notions présentes dans la fiche.">
+            <figcaption>Cette carte relie le thème aux notions de cette fiche ; elle ne remplace pas les explications détaillées.</figcaption>
+        </figure>
+    </section>
+
     <section th:if="${hasCourseContent}" class="sheet-section sheet-course-content">
         <h2>Contenu issu du cours et du référentiel — avec sources</h2>
         <div th:if="${!#lists.isEmpty(sheet.keyConcepts)}">
@@ -384,11 +393,16 @@
 
     <section th:if="${!#lists.isEmpty(sheet.generalKnowledge)}"
              class="sheet-section sheet-general-knowledge">
-        <h2>Complément de connaissances générales <span class="status-badge status-warning">À vérifier</span></h2>
+        <h2 th:if="${#lists.isEmpty(sheet.sources)}">
+            Connaissances générales générées par le modèle <span class="status-badge status-warning">À vérifier</span>
+        </h2>
+        <h2 th:unless="${#lists.isEmpty(sheet.sources)}">
+            Complément de connaissances générales <span class="status-badge status-warning">À vérifier</span>
+        </h2>
         <ul>
             <li th:each="item : ${sheet.generalKnowledge}">
                 <strong th:text="${'[' + item.origin + ']'}"></strong>
-                <span th:text="${item.text}"></span>
+                <span class="knowledge-text" th:text="${item.text}"></span>
             </li>
         </ul>
     </section>
@@ -430,7 +444,7 @@
         </article>
     </section>
 
-    <section>
+    <section th:if="${!#lists.isEmpty(sheet.sources)}">
         <h2>Sources</h2>
         <ul class="source-list">
             <li th:each="source : ${sheet.sources}" th:id="'source-' + ${source.id}">

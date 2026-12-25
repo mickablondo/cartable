@@ -1,5 +1,5 @@
 Pour la fiche de mathématiques, produis le contenu structuré suivant :
-- `theme` : le thème demandé, formulé fidèlement.
+- `theme` : le thème demandé, recopié exactement.
 - `courseContent.keyConcepts` : les notions clés avec leurs `sourceIds`.
 - `courseContent.definitions` : les définitions avec `term`, `definition` et `sourceIds`.
 - `courseContent.properties` : les propriétés avec `name`, `statement` et `sourceIds`.

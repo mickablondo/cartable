@@ -34,7 +34,6 @@ import dev.mickablondo.cartable.sheet.model.LifeEarthSciencesSheet;
 import dev.mickablondo.cartable.sheet.model.life.LifeEarthStructure;
 import dev.mickablondo.cartable.sheet.model.math.MathFormula;
 import dev.mickablondo.cartable.sheet.model.MathSheet;
-import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
@@ -58,6 +57,7 @@ import dev.mickablondo.cartable.sheet.model.technology.TechnologyComponent;
 import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
 import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.sheet.model.UnavailableSheet;
+import dev.mickablondo.cartable.web.internal.view.SheetDiagramRenderer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -124,6 +124,9 @@ class CourseAndSheetControllerTests {
 
 	@MockitoBean
 	private SheetMarkdownExportService sheetMarkdownExportService;
+
+	@MockitoBean
+	private SheetDiagramRenderer sheetDiagramRenderer;
 
 	@MockitoBean
 	private QuestionGenerationService questionGenerationService;
@@ -294,9 +297,6 @@ class CourseAndSheetControllerTests {
 
 	@Test
 	void displaysSheetRequestFormWithFrenchSubjectChoices() throws Exception {
-		when(sheetGenerationService.availableTypes())
-			.thenReturn(List.of(new SheetTypeOption("GENERIC", "Fiche générique")));
-
 		mockMvc.perform(get("/sheets/new"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("sheet-form"))
@@ -306,8 +306,23 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Matière")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Mathématiques")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Type de fiche")))
-			.andExpect(content().string(org.hamcrest.Matchers.containsString("Fiche générique")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Choisissez d’abord une matière")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("disabled")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Thème")));
+	}
+
+	@Test
+	void listsSheetTypesForTheSelectedSubject() throws Exception {
+		when(sheetGenerationService.availableTypes(Subject.MATHEMATICS))
+			.thenReturn(List.of(
+				new SheetTypeOption("GENERIC", "Fiche générique"),
+				new SheetTypeOption("MATH", "Fiche de mathématiques")));
+
+		mockMvc.perform(get("/sheets/types").param("subject", "MATHEMATICS"))
+			.andExpect(status().isOk())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+			.andExpect(content().string(containsString("\"value\":\"GENERIC\"")))
+			.andExpect(content().string(containsString("\"value\":\"MATH\"")));
 	}
 
 	@Test
@@ -382,25 +397,6 @@ class CourseAndSheetControllerTests {
 	}
 
 	@Test
-	void reportsWhenNoCoursePassageIsAvailable() throws Exception {
-		when(sheetGenerationService.generate("Géométrie", Subject.MATHEMATICS, null))
-			.thenThrow(new NoCoursePassagesFoundException());
-
-		mockMvc.perform(post("/sheets").param("subject", "MATHEMATICS").param("theme", "Géométrie"))
-			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/sheets/new"))
-			.andExpect(flash().attribute("formError",
-				"Aucun passage de cours n'a été trouvé pour ce thème et cette matière. "
-					+ "Importez ou indexez d'abord un cours correspondant."));
-
-		mockMvc.perform(get("/sheets/new").flashAttrs(java.util.Map.of(
-				"formError", "Aucun passage de cours n'a été trouvé pour ce thème et cette matière.")))
-			.andExpect(status().isOk())
-			.andExpect(content().string(org.hamcrest.Matchers.containsString(
-				"Aucun passage de cours")));
-	}
-
-	@Test
 	void reportsWhenSheetGenerationRejectsTheModelResponse() throws Exception {
 		String message = "La fiche est refusée : chaque élément doit citer au moins une source.";
 		when(sheetGenerationService.generate("Géométrie", Subject.MATHEMATICS, "MATH"))
@@ -437,6 +433,19 @@ class CourseAndSheetControllerTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Exporter en Markdown")))
 			.andExpect(content().string(org.hamcrest.Matchers.not(
 				org.hamcrest.Matchers.containsString("source-reference"))));
+	}
+
+	@Test
+	void servesTheSheetSpecificSvgDiagramOnDemand() throws Exception {
+		Sheet sheet = sampleSheet();
+		when(sheetQueryService.findById(sheet.id())).thenReturn(Optional.of(sheet));
+		when(sheetDiagramRenderer.render(sheet)).thenReturn(
+			"<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Carte des notions</title></svg>");
+
+		mockMvc.perform(get("/sheets/{id}/diagram.svg", sheet.id()))
+			.andExpect(status().isOk())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("image/svg+xml")))
+			.andExpect(content().string(containsString("Carte des notions")));
 	}
 
 	@Test

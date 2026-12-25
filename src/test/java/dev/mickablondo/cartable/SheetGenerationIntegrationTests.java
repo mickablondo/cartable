@@ -30,7 +30,6 @@ import dev.mickablondo.cartable.sheet.model.math.MathMethod;
 import dev.mickablondo.cartable.sheet.model.math.MathProperty;
 import dev.mickablondo.cartable.sheet.model.MathSheet;
 import dev.mickablondo.cartable.sheet.model.math.MathTheorem;
-import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryFormula;
 import dev.mickablondo.cartable.sheet.model.physics.PhysicsChemistryQuantity;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
@@ -53,6 +52,7 @@ import dev.mickablondo.cartable.sheet.model.technology.TechnologyFunction;
 import dev.mickablondo.cartable.sheet.model.TechnologySheet;
 import dev.mickablondo.cartable.sheet.model.UnavailableSheet;
 import dev.mickablondo.cartable.sheet.internal.model.generic.SheetDraft;
+import dev.mickablondo.cartable.sheet.internal.model.common.KnowledgeOnlySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographyCourseContent;
 import dev.mickablondo.cartable.sheet.internal.model.history.HistoryGeographySheetDraft;
 import dev.mickablondo.cartable.sheet.internal.model.french.FrenchGrammarCourseContent;
@@ -221,7 +221,7 @@ class SheetGenerationIntegrationTests {
 					"sourceFile", "maths.docx"))
 				.build(),
 			Document.builder()
-				.text("Le verbe s'accorde avec le sujet. Les oiseaux chantent. "
+				.text("Ce récit contient une description. Le verbe s'accorde avec le sujet. Les oiseaux chantent. "
 					+ "Dans une dictée, on relit les accords. Le commentaire comporte une introduction, "
 					+ "des axes et une conclusion. La rédaction commence par un brouillon. "
 					+ "La nuit tombe doucement sur la ville. Le narrateur utilise une métaphore. "
@@ -340,7 +340,7 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
-	void refusesGeneralKnowledgeThatCitesASource() {
+	void ignoresSourceIdsOnGeneralKnowledge() {
 		fixChatClientResponse(new SheetDraft(
 			"Objets techniques",
 			new SheetCourseContent(
@@ -350,9 +350,11 @@ class SheetGenerationIntegrationTests {
 			List.of(new SheetGeneralKnowledgeDraft("Un complément.", List.of("C1"))),
 			List.of()));
 
-		assertThrows(IllegalStateException.class,
-			() -> sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY));
-		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+		Sheet sheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
+
+		assertEquals(1, sheet.generalKnowledge().size());
+		assertEquals(1, sheet.sources().size());
+		assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
 	}
 
 	@Test
@@ -638,7 +640,7 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
-	void refusesGenerationWhenNoCoursePassageIsFoundEvenIfReferenceExists() {
+	void generatesModelOnlySheetWhenNoCoursePassageIsFoundEvenIfReferenceExists() {
 		jdbcTemplate.update("DELETE FROM vector_store");
 		vectorStore.add(List.of(Document.builder()
 			.text("Le programme étudie les objets techniques.")
@@ -652,10 +654,144 @@ class SheetGenerationIntegrationTests {
 				"publicationDate", "2025-09-01"))
 			.build()));
 
-		assertThrows(NoCoursePassagesFoundException.class,
-			() -> sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY));
-		verify(chatClient, org.mockito.Mockito.never()).prompt();
-		assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM sheet", Integer.class));
+		fixStructuredChatClientResponse(KnowledgeOnlySheetDraft.class, new KnowledgeOnlySheetDraft(
+			"Objets techniques",
+			List.of(
+				new SheetGeneralKnowledgeDraft("Notion — Un objet technique est conçu pour répondre à un besoin.", List.of()),
+				new SheetGeneralKnowledgeDraft("Explication — Son usage est choisi en fonction du service attendu.", List.of()),
+				new SheetGeneralKnowledgeDraft("Méthode — Repérer le besoin, puis identifier la fonction qui y répond.", List.of()),
+				new SheetGeneralKnowledgeDraft("Exemple — Un objet de transport permet de déplacer une personne ou une charge.", List.of()),
+				new SheetGeneralKnowledgeDraft("Erreur fréquente — Ne pas confondre le besoin et la solution technique.", List.of())),
+			List.of()));
+
+		Sheet sheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
+
+		assertEquals("TO_VERIFY", sheet.status().name());
+		assertTrue(sheet.sources().isEmpty());
+		assertEquals(SheetKnowledgeOrigin.GENERAL_KNOWLEDGE, sheet.generalKnowledge().getFirst().origin());
+		assertTrue(sheet.limitations().stream().anyMatch(value -> value.contains("Aucun passage de cours pertinent")));
+		assertTrue(suppliedPrompts.getFirst().contains("connaissances générales"));
+		assertTrue(suppliedPrompts.getFirst().contains("Le thème demandé est"));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT jsonb_array_length(sources) FROM sheet WHERE id = ?",
+			Integer.class, sheet.id()));
+
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+		assertTrue(markdown.contains("Connaissances générales générées par le modèle"));
+		assertFalse(markdown.contains("## Sources"));
+		assertTrue(markdown.contains("/sheets/" + sheet.id() + "/diagram.svg"));
+		assertFalse(markdown.contains("[R1]"));
+	}
+
+	@Test
+	void generatesPythagorasMathSheetWithoutUnrelatedTrigonometryCourse() {
+		jdbcTemplate.update("DELETE FROM vector_store");
+		vectorStore.add(List.of(Document.builder()
+			.text("Le cosinus, le sinus et la tangente servent à calculer des longueurs dans un triangle rectangle.")
+			.metadata(Map.of(
+				"origin", "COURSE",
+				"subject", Subject.MATHEMATICS.name(),
+				"level", "3ème",
+				"chapter", "Trigonométrie",
+				"sourceFile", "maths.docx"))
+			.build()));
+		fixStructuredChatClientResponse(
+			KnowledgeOnlySheetDraft.class, pythagorasKnowledgeOnlyDraft("Théorème de Pythagore"));
+
+		Sheet generatedSheet = sheetGenerationService.generate(
+			"Théorème de Pythagore", Subject.MATHEMATICS, "MATH");
+		Sheet reloadedSheet = sheetQueryService.findById(generatedSheet.id()).orElseThrow();
+
+		assertEquals("MATH", generatedSheet.sheetType());
+		assertEquals("TO_VERIFY", generatedSheet.status().name());
+		assertTrue(generatedSheet.sources().isEmpty());
+		assertInstanceOf(MathSheet.class, reloadedSheet);
+		assertEquals("MATH", reloadedSheet.sheetType());
+		String markdown = sheetMarkdownExportService.exportMarkdown(generatedSheet.id());
+		assertEquals(6, reloadedSheet.generalKnowledge().size());
+		assertTrue(markdown.contains("Démonstration"));
+		assertTrue(markdown.contains("3 cm"));
+		assertTrue(markdown.contains(
+			"![Carte des notions de la fiche](/sheets/" + generatedSheet.id() + "/diagram.svg)"));
+		assertFalse(markdown.contains("cosinus"));
+	}
+
+	@Test
+	void generatesModelOnlyMathSheetWhenModelReturnsNoCourseContent() {
+		fixMathChatClient(call -> {
+			when(call.entity(MathSheetDraft.class)).thenReturn(new MathSheetDraft(
+				"Fonctions linéaires",
+				new MathCourseContent(
+					List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+				List.of(), List.of()));
+			when(call.entity(KnowledgeOnlySheetDraft.class))
+				.thenReturn(linearFunctionsKnowledgeOnlyDraft());
+		});
+
+		Sheet generatedSheet = sheetGenerationService.generate(
+			"Fonctions linéaires", Subject.MATHEMATICS, "MATH");
+		Sheet reloadedSheet = sheetQueryService.findById(generatedSheet.id()).orElseThrow();
+
+		assertEquals("MATH", generatedSheet.sheetType());
+		assertTrue(generatedSheet.sources().isEmpty());
+		assertInstanceOf(MathSheet.class, reloadedSheet);
+		assertEquals(6, reloadedSheet.generalKnowledge().size());
+		assertEquals(2, suppliedPrompts.size());
+		assertTrue(suppliedPrompts.get(1).contains("exemple chiffré"));
+	}
+
+	@Test
+	void discardsCourseContentWhenTheModelChangesTheRequestedTheme() {
+		jdbcTemplate.update("DELETE FROM vector_store");
+		vectorStore.add(List.of(Document.builder()
+			.text("Le théorème de Pythagore et les fonctions trigonométriques utilisent des triangles rectangles.")
+			.metadata(Map.of(
+				"origin", "COURSE",
+				"subject", Subject.MATHEMATICS.name(),
+				"level", "3ème",
+				"chapter", "Trigonométrie",
+				"sourceFile", "maths.docx"))
+			.build()));
+		fixMathChatClient(call -> {
+			when(call.entity(MathSheetDraft.class)).thenReturn(new MathSheetDraft(
+				"Trigonométrie",
+				new MathCourseContent(
+					List.of(new SheetStatement("Une relation trigonométrique.", List.of("C1"))),
+					List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+				List.of(new SheetGeneralKnowledgeDraft("Pythagore concerne les triangles rectangles.", List.of())),
+				List.of()));
+			when(call.entity(KnowledgeOnlySheetDraft.class)).thenReturn(new KnowledgeOnlySheetDraft(
+				"Pythagore",
+				pythagorasKnowledgeOnlyDraft("Pythagore").generalKnowledge(),
+				List.of()));
+		});
+
+		Sheet sheet = sheetGenerationService.generate("Pythagore", Subject.MATHEMATICS, "MATH");
+		String markdown = sheetMarkdownExportService.exportMarkdown(sheet.id());
+
+		assertEquals("Pythagore", sheet.theme());
+		assertEquals("MATH", sheet.sheetType());
+		assertTrue(sheet.sources().isEmpty());
+		assertTrue(markdown.contains("hypoténuse"));
+		assertFalse(markdown.contains("trigonométrique"));
+		assertTrue(suppliedPrompts.getFirst().contains("Recopie exactement ce thème"));
+		assertEquals(2, suppliedPrompts.size());
+	}
+
+	@Test
+	void refusesModelOnlyMathExampleWithoutVerificationWarning() {
+		KnowledgeOnlySheetDraft draft = pythagorasKnowledgeOnlyDraft("Pythagore");
+		List<SheetGeneralKnowledgeDraft> knowledge = new ArrayList<>(draft.generalKnowledge());
+		knowledge.set(4, new SheetGeneralKnowledgeDraft(
+			"Exemple chiffré : les côtés mesurent 3 cm et 4 cm, la longueur cherchée vaut 5 cm.",
+			List.of()));
+		fixStructuredChatClientResponse(
+			KnowledgeOnlySheetDraft.class,
+			new KnowledgeOnlySheetDraft(draft.theme(), knowledge, draft.limitations()));
+
+		IllegalStateException exception = assertThrows(IllegalStateException.class,
+			() -> sheetGenerationService.generate("Pythagore", Subject.MATHEMATICS, "MATH"));
+
+		assertTrue(exception.getMessage().contains("doit porter la mention « à vérifier »"));
 	}
 
 	@Test
@@ -779,7 +915,7 @@ class SheetGenerationIntegrationTests {
 	}
 
 	@Test
-	void exportsSheetWithoutInlineCitationsAndWithVerificationWarning() {
+	void exportsSheetWithInlineCitationsAndVerificationWarning() {
 		fixChatClientResponse(validDraft());
 		Sheet sheet = sheetGenerationService.generate("Objets techniques", Subject.TECHNOLOGY);
 
@@ -788,12 +924,12 @@ class SheetGenerationIntegrationTests {
 		assertTrue(unverifiedMarkdown.contains("n'a pas encore été vérifiée"));
 		assertTrue(unverifiedMarkdown.contains("**Statut :** À vérifier"));
 		assertTrue(unverifiedMarkdown.contains("Ils répondent à un besoin."));
-		assertFalse(unverifiedMarkdown.contains("Ils répondent à un besoin. [C1]"));
+		assertTrue(unverifiedMarkdown.contains("Ils répondent à un besoin. [C1]"));
 		assertTrue(unverifiedMarkdown.contains("Objet technique"));
 		assertTrue(unverifiedMarkdown.contains("Programme de technologie"));
 		assertTrue(unverifiedMarkdown.contains("### Repères"));
 		assertTrue(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet."));
-		assertFalse(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet. [R1]"));
+		assertTrue(unverifiedMarkdown.contains("Un besoin est à l'origine de l'objet. [R1]"));
 		assertTrue(unverifiedMarkdown.contains("## Points à compléter"));
 		assertTrue(unverifiedMarkdown.contains("Le cours ne précise pas davantage ce thème."));
 		assertTrue(unverifiedMarkdown.contains("technologie.docx"));
@@ -823,7 +959,7 @@ class SheetGenerationIntegrationTests {
 		assertTrue(prompt.contains("courseContent"));
 		assertTrue(prompt.contains("generalKnowledge"));
 		assertTrue(prompt.contains("GENERAL_KNOWLEDGE"));
-		assertTrue(prompt.contains("ne présente jamais une connaissance générale comme venant du cours"));
+		assertTrue(prompt.contains("Si aucun passage fourni n'est pertinent, ne force pas de contenu"));
 		assertTrue(prompt.contains("n'invente aucun exemple numérique"));
 		assertTrue(prompt.contains("Toute formule placée dans `generalKnowledge` doit être explicitement suivie de « à vérifier »"));
 		assertTrue(common.contains("Les règles de citation et de séparation ci-dessus s'appliquent à tous les types"));
@@ -943,6 +1079,56 @@ class SheetGenerationIntegrationTests {
 					"Oublier les parenthèses.", "Écrire les parenthèses avant le calcul.", List.of("C1"))),
 				List.of(new MathExample("Exemple du cours : pour x=3, y=6.", List.of("C1")))),
 			List.of(new SheetGeneralKnowledgeDraft("Une autre formule : $y=mx+b$ — à vérifier.", List.of())),
+			List.of());
+	}
+
+	private static KnowledgeOnlySheetDraft pythagorasKnowledgeOnlyDraft(String theme) {
+		return new KnowledgeOnlySheetDraft(
+			theme,
+			List.of(
+				new SheetGeneralKnowledgeDraft(
+					"Énoncé — Dans un triangle rectangle, le carré de la longueur de l'hypoténuse est égal à la somme des carrés des deux autres côtés.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Explication — L'hypoténuse est le côté opposé à l'angle droit et le plus long côté du triangle. Si a et b désignent les deux côtés de l'angle droit et c l'hypoténuse, alors c² = a² + b² — formule à vérifier.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Démonstration — Construire un grand carré de côté a+b avec quatre triangles rectangles identiques. La surface restante forme un carré de côté c. L'aire du grand carré est donc (a+b)² = c² + 4×(a×b/2). En développant puis en retirant 2ab des deux côtés, on obtient c² = a² + b² — démonstration à vérifier.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Méthode — Vérifier que le triangle est rectangle. Repérer l'hypoténuse. Pour calculer l'hypoténuse, additionner les carrés des deux autres côtés puis prendre la racine carrée. Pour calculer un autre côté, soustraire le carré de ce côté à celui de l'hypoténuse, puis prendre la racine carrée.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Exemple chiffré créé par le modèle — à vérifier : les côtés de l'angle droit mesurent 3 cm et 4 cm. Alors c² = 3² + 4² = 9 + 16 = 25 cm², donc c = 5 cm. Vérifier les calculs et les unités avant usage.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Erreur fréquente — Ne pas utiliser ce théorème dans un triangle qui n'est pas rectangle. Vérifier aussi que la lettre c désigne bien l'hypoténuse.",
+					List.of())),
+			List.of());
+	}
+
+	private static KnowledgeOnlySheetDraft linearFunctionsKnowledgeOnlyDraft() {
+		return new KnowledgeOnlySheetDraft(
+			"Fonctions linéaires",
+			List.of(
+				new SheetGeneralKnowledgeDraft(
+					"Notion — Une fonction linéaire associe x à son image en le multipliant toujours par le même coefficient a.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Forme — Elle s'écrit f(x)=ax — formule à vérifier.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Explication — Le coefficient a détermine comment l'image évolue quand x change.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Méthode — Remplacer x par la valeur demandée, puis effectuer les opérations dans l'ordre.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Exemple chiffré créé par le modèle — à vérifier : si a=2 et x=3, alors f(3)=2×3=6.",
+					List.of()),
+				new SheetGeneralKnowledgeDraft(
+					"Erreur fréquente — Ne pas confondre le coefficient a et la valeur de x.",
+					List.of())),
 			List.of());
 	}
 

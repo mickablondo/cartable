@@ -20,9 +20,9 @@ import dev.mickablondo.cartable.sheet.model.FrenchWorkSheet;
 import dev.mickablondo.cartable.sheet.model.HistoryGeographySheet;
 import dev.mickablondo.cartable.sheet.model.LifeEarthSciencesSheet;
 import dev.mickablondo.cartable.sheet.model.MathSheet;
-import dev.mickablondo.cartable.sheet.exception.NoCoursePassagesFoundException;
 import dev.mickablondo.cartable.sheet.model.PhysicsChemistrySheet;
 import dev.mickablondo.cartable.sheet.model.Sheet;
+import dev.mickablondo.cartable.sheet.model.SheetTypeOption;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationService;
 import dev.mickablondo.cartable.sheet.api.SheetGenerationException;
 import dev.mickablondo.cartable.sheet.api.SheetLifecycleService;
@@ -35,6 +35,7 @@ import dev.mickablondo.cartable.web.internal.view.SubjectOptions;
 import dev.mickablondo.cartable.web.internal.view.QuestionView;
 import dev.mickablondo.cartable.web.internal.view.QuestionOptionView;
 import dev.mickablondo.cartable.web.internal.view.SheetSubjectGroupView;
+import dev.mickablondo.cartable.web.internal.view.SheetDiagramRenderer;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import dev.mickablondo.cartable.sheet.model.SheetStatus;
@@ -60,6 +62,7 @@ class SheetController {
 	private final SheetMarkdownExportService sheetMarkdownExportService;
 	private final QuestionGenerationService questionGenerationService;
 	private final QuestionQueryService questionQueryService;
+	private final SheetDiagramRenderer sheetDiagramRenderer;
 
 	SheetController(
 			SheetGenerationService sheetGenerationService,
@@ -68,7 +71,8 @@ class SheetController {
 			SheetVerificationService sheetVerificationService,
 			SheetMarkdownExportService sheetMarkdownExportService,
 			QuestionGenerationService questionGenerationService,
-			QuestionQueryService questionQueryService) {
+			QuestionQueryService questionQueryService,
+			SheetDiagramRenderer sheetDiagramRenderer) {
 		this.sheetGenerationService = sheetGenerationService;
 		this.sheetLifecycleService = sheetLifecycleService;
 		this.sheetQueryService = sheetQueryService;
@@ -76,6 +80,7 @@ class SheetController {
 		this.sheetMarkdownExportService = sheetMarkdownExportService;
 		this.questionGenerationService = questionGenerationService;
 		this.questionQueryService = questionQueryService;
+		this.sheetDiagramRenderer = sheetDiagramRenderer;
 	}
 
 	@GetMapping("/sheets")
@@ -106,8 +111,13 @@ class SheetController {
 	@GetMapping("/sheets/new")
 	String newSheet(Model model) {
 		model.addAttribute("subjects", SubjectOptions.all());
-		model.addAttribute("sheetTypes", sheetGenerationService.availableTypes());
 		return "sheet-form";
+	}
+
+	@GetMapping("/sheets/types")
+	@ResponseBody
+	List<SheetTypeOption> availableTypes(@RequestParam Subject subject) {
+		return sheetGenerationService.availableTypes(subject);
 	}
 
 	@PostMapping("/sheets")
@@ -136,7 +146,7 @@ class SheetController {
 		try {
 			sheet = sheetGenerationService.generate(theme.strip(), subject, sheetType);
 		}
-		catch (NoCoursePassagesFoundException | IllegalArgumentException | SheetGenerationException exception) {
+		catch (IllegalArgumentException | SheetGenerationException exception) {
 			redirectAttributes.addFlashAttribute("formError", exception.getMessage());
 			return "redirect:/sheets/new";
 		}
@@ -208,6 +218,14 @@ class SheetController {
 		model.addAttribute("revisionQuestions", revisionQuestions);
 		model.addAttribute("hasRevisionQuestions", !revisionQuestions.isEmpty());
 		return "sheet-detail";
+	}
+
+	@GetMapping(value = "/sheets/{sheetId}/diagram.svg", produces = "image/svg+xml")
+	@ResponseBody
+	ResponseEntity<String> diagramSvg(@PathVariable UUID sheetId) {
+		return ResponseEntity.ok()
+			.contentType(MediaType.parseMediaType("image/svg+xml;charset=UTF-8"))
+			.body(sheetDiagramRenderer.render(findSheet(sheetId)));
 	}
 
 	@PostMapping("/sheets/{sheetId}/verify")
